@@ -10,6 +10,28 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.7.4] — 2026-12-06
+
+Fixes a gesture-cancellation bug reported by a downstream app (BladeNCode / Point
+Capture): a pure hold-to-score surface (`onTap`/`onLongPress` only, no competing
+`onSwipe`/`onHoldDragStart`) lost long presses to ordinary hand tremor during a
+500ms hold.
+
+### Fixed
+- `modules/gestures/gestures.js` — `_gestureMove` (the `Gestures` mixin) and
+  `onMove` (`Gestures.attach`) both gated the tracking-phase move-cancel check on
+  `TAP_THRESHOLD` (18px) unconditionally, even when the component defines neither
+  `onSwipe` nor `onHoldDragStart`. 18px is well within normal hand tremor and grip
+  drift over a 500ms hold, so the long-press timer was cleared and the gesture
+  marked `cancelled` on ordinary movement — silently dropping both `onLongPress`
+  and the `onTap` that would otherwise fire on release. Added
+  `LONG_PRESS_MOVE_THRESHOLD` (56px), used only in the branch where no competing
+  gesture is defined; `TAP_THRESHOLD` is unchanged for components that do
+  implement `onSwipe`/`onHoldDragStart`, where the tighter tolerance disambiguates
+  correctly.
+
+---
+
 ## [1.7.3] — 2026-11-22
 
 Fixes the router for apps deployed to a GitHub Pages project page

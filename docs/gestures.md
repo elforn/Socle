@@ -95,7 +95,7 @@ Child element gestures are independent of the host's gesture state. A hold-drag 
 
 ### Tap
 
-Fires when the pointer is released with less than 18px of movement from the start position. Cancels if the finger moves before release. Does not fire if a long press or hold-drag already fired in the same pointer-down sequence.
+Fires when the pointer is released with less than 18px of movement from the start position (56px if no `onSwipe`/`onHoldDragStart` is defined on the same component — see **Gesture coordination**). Cancels if the finger moves past that threshold before release. Does not fire if a long press or hold-drag already fired in the same pointer-down sequence.
 
 ```js
 onTap(e) {
@@ -111,7 +111,7 @@ onTap(e) {
 
 ### Long press
 
-Fires after 500ms of stationary contact. Cancels if the finger moves more than 18px before the timer fires. Does not allow tap to fire in the same pointer-down sequence. Mutually exclusive with hold-drag — if `onHoldDragStart` is defined, it takes priority and `onLongPress` is ignored.
+Fires after 500ms of stationary contact. Cancels if the finger moves more than 18px before the timer fires — or more than 56px if nothing else (`onSwipe`/`onHoldDragStart`) is competing for the gesture on the same component, since there is then nothing to disambiguate against and 18px is well within ordinary hand tremor over a 500ms hold. Does not allow tap to fire in the same pointer-down sequence. Mutually exclusive with hold-drag — if `onHoldDragStart` is defined, it takes priority and `onLongPress` is ignored.
 
 ```js
 onLongPress(e) {
@@ -213,9 +213,9 @@ All handlers receive a normalised event object. Not all fields are meaningful fo
 
 These rules apply within a single pointer-down sequence:
 
-- **Movement threshold is 18px.** Below this, the gesture stays in tracking phase and a tap can still fire.
-- **Horizontal vs vertical discrimination.** Once movement exceeds 18px, the gesture checks `|dx|` vs `|dy|`. If `|dy| >= |dx|`, the pointer is released to native scroll and the gesture is cancelled. If `|dx| > |dy|`, a swipe begins. The *scroll claim* is decided separately and earlier, at 6px — see **Axis ownership**.
-- **Hold timer fires first → hold-drag.** If the 500ms timer fires before any movement exceeds 18px, the gesture enters hold-drag phase. Moving the finger after this drives `onHoldDrag`.
+- **Movement threshold is 18px, unless nothing competes for the gesture.** Below this, the gesture stays in tracking phase and a tap can still fire. If the component defines neither `onSwipe` nor `onHoldDragStart` — i.e. only `onTap`/`onLongPress` — there is nothing to disambiguate against, so the threshold widens to 56px. This exists because 18px is well within normal hand tremor and grip drift over a 500ms hold; without the wider tolerance, a pure hold-to-score surface can silently cancel the long press (and the tap that would otherwise fire on release) from ordinary finger movement.
+- **Horizontal vs vertical discrimination.** Once movement exceeds the active threshold, the gesture checks `|dx|` vs `|dy|`. If `|dy| >= |dx|`, the pointer is released to native scroll and the gesture is cancelled. If `|dx| > |dy|`, a swipe begins. The *scroll claim* is decided separately and earlier, at 6px — see **Axis ownership**.
+- **Hold timer fires first → hold-drag.** If the 500ms timer fires before any movement exceeds the active threshold, the gesture enters hold-drag phase. Moving the finger after this drives `onHoldDrag`.
 - **Only one gesture fires per pointer-down.** Once any gesture fires or is cancelled, no others fire until the next pointer-down.
 - **`onHoldDragStart` takes priority over `onLongPress`.** Defining both would be a logic error — the mixin uses `onHoldDragStart` if present and ignores `onLongPress`.
 
@@ -363,8 +363,8 @@ Detects defined handlers at `connectedCallback`. Wires pointer events only for t
 
 | Method | Fires when |
 |--------|-----------|
-| `onTap(e)` | Pointer down then up with < 18px movement |
-| `onLongPress(e)` | 500ms stationary contact (only if `onHoldDragStart` not defined) |
+| `onTap(e)` | Pointer down then up with < 18px movement (< 56px if no `onSwipe`/`onHoldDragStart` defined) |
+| `onLongPress(e)` | 500ms stationary contact within 18px (56px if no `onSwipe`/`onHoldDragStart` defined); only fires if `onHoldDragStart` not defined |
 | `onSwipeMove(e)` | Each pointermove after horizontal movement exceeds 18px |
 | `onSwipe(e)` | Pointerup after a horizontal swipe |
 | `onHoldDragStart(e)` | After 500ms stationary contact — begins hold-drag phase |
