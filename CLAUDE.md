@@ -68,6 +68,7 @@ Socle/
     sync/             # Export / import / merge
     filter-state/     # FilterState() localStorage-backed filter/search bar persistence
     notifications/    # Opt-in digest notifications: <digest-notifier>, dedup, periodic-sync, cold-launch
+    ui/               # Opinionated UI elements, one file per element, no barrel — see below
     p2p/              # WebRTC/WS local network sync (V2)
   scaffold/           # Template for scaffolded apps — mirrors exact app directory structure
                       # CLI copies this to the app root, substituting %%PLACEHOLDER%% tokens
@@ -246,6 +247,17 @@ Update checks happen at boot and via the browser's 24h background sweep. With SP
 
 ### Gesture Library (`modules/gestures/`)
 
+**The machine itself is `core/pointer-gesture.js`.** `modules/gestures/` is the
+component-facing API only — both layers below are thin adapters over
+`attachPointerGesture(element, handlers, { axis })`, which owns the phase
+machine (tap / long press / swipe / hold-drag), the axis claim, the deferred
+pointer capture, and the `touch-action` decision. It lives in `core/` because
+`toast`, `swipe-row` and anything else under `modules/` needs the same
+decisions and cannot import `modules/gestures/`. Handler vocabulary is shared:
+`onTap`, `onLongPress`, `onSwipe`, `onSwipeMove`, `onSwipeCancel`,
+`onHoldDragStart`, `onHoldDrag`, `onHoldDragEnd`. App code uses the mixin or
+`Gestures.attach` and should never import the core primitive directly.
+
 A hybrid model with two layers:
 
 **Layer 1 — Mixin** (`Gestures(Base)`): for gestures on the host element. Components override handler methods; the mixin handles all pointer event wiring, `touch-action`, gesture state coordination, and lifecycle cleanup automatically.
@@ -284,7 +296,7 @@ Normalised event object passed to all handlers:
 - swipe (horizontal) → `'pan-y pinch-zoom'` — drops `pan-x` so the compositor can't claim diagonal swipes, keeps vertical scrolling (and its momentum) native, and still suppresses double-tap-to-zoom so shadow DOM descendants get immediate `click` events
 - hold-drag → `'manipulation'` so the page can still scroll before the 500ms hold completes; the gesture claims the sequence on activation instead
 
-**Claiming the gesture (`core/scroll-claim.js`).** `touch-action` alone is not enough: on a diagonal start the browser can still take the gesture as a vertical scroll. The gesture must call `preventDefault()` on the first `touchmove`, which suppresses scrolling — and therefore the fling — for the whole sequence. Pointer events cannot do this; only a non-passive `touchmove` listener can. One shared primitive in `core/` (not in `modules/gestures/`, so no module depends on another module) is used by the gesture mixin, `Gestures.attach`, `modal-dialog` and `toast`. Two details are load-bearing, both established on-device: the axis decision uses its own **6px** threshold (at flick speed the first `touchmove` is already a ~50px jump, so an 18px decision arrives too late), and the listener is registered **permanently on the element**, never per-gesture on `pointerdown` (Chrome only leaves `touchmove` cancelable when a blocking listener existed as the sequence began).
+**Claiming the gesture (`core/scroll-claim.js`).** `touch-action` alone is not enough: on a diagonal start the browser can still take the gesture as a vertical scroll. The gesture must call `preventDefault()` on the first `touchmove`, which suppresses scrolling — and therefore the fling — for the whole sequence. Pointer events cannot do this; only a non-passive `touchmove` listener can. One shared primitive in `core/` (not in `modules/gestures/`, so no module depends on another module), reached through `core/pointer-gesture.js` by the gesture mixin, `Gestures.attach`, `toast` and `swipe-row`, and used directly by `modal-dialog`. Two details are load-bearing, both established on-device: the axis decision uses its own **6px** threshold (at flick speed the first `touchmove` is already a ~50px jump, so an 18px decision arrives too late), and the listener is registered **permanently on the element**, never per-gesture on `pointerdown` (Chrome only leaves `touchmove` cancelable when a blocking listener existed as the sequence began).
 
 **Implemented:** tap, long press, swipe, hold-drag, `Gestures.attach`.
 
@@ -293,6 +305,13 @@ Normalised event object passed to all handlers:
 Drag-to-reorder controller for lists of components. `Reorder.attach(container, options)` manages the ghost clone (0.4 opacity source + fixed-position clone), the accent insert line, edge auto-scroll (100px zone, 14px max speed), drop-index maths, and keyboard reorder; returns a `detach()` for `unsubscribe()`. The drag is **initiated by the consumer** — the item's drag handle calls `setPointerCapture` on pointerdown and dispatches a bubbling/composed `dragStartEvent` (`detail: { element, startX, startY, ... }`); `attach` listens for that event rather than installing its own pointerdown, so it composes with the gesture library. Pairs with `syncChildren` — reorder mutates state, `syncChildren` re-renders without recreating elements.
 
 Two modes: single-list (`container` is the list; `onMove(from, to)`) and cross-section (pass `sections: [{ name, sectionEl, listEl }]`; `onMoveSection(fromSection, from, toSection, to)`). `from`/`to` are insertion-slot indices in the array *including* the dragged element; a no-change drop (`from === to || from === to - 1`, same section) is skipped so the callback never fires an identity update. Keyboard reorder (via optional `reorderKeyEvent`) uses `from + 2` down / `from - 1` up (clamped) and stays within the item's section. Clone shadow is `var(--shadow-drag, 0 8px 24px rgba(0,0,0,0.18))`. Not scaffolded by default — added via `npx socle add reorder`.
+
+### UI module (`modules/ui/`)
+
+Opinionated UI elements, added via `npx socle add ui`. **One self-registering custom element per file, no barrel/index file** — the build tree-shakes by walking static imports from `app/main.js`, so an element nothing imports never enters the bundle. A barrel re-exporting every element would defeat that: `customElements.define()` is a side effect esbuild cannot prove is safe to drop, so one import would pull in all of them. Apps import the specific files they use; installing the module costs nothing but disk.
+
+- `swipe-row.js` — `<swipe-row>` swipe-to-reveal list row. `commit="tap"` (default) never commits from the swipe itself and requires an explicit tap on the revealed control — **use this for anything destructive**; `commit="release"` commits on crossing the threshold and releasing, for lighter reversible actions. `driven` suppresses its own input handling so a host that already runs a gesture disambiguator drives it via `swipeMove(dx)`/`swipeEnd(dx)`/`close()` — see the composition rule in Coding Standards. Pairs with `withUndo()` in **host** code; it never imports `modules/toast/`.
+- `toggle-switch.js`, `check-box.js`, `radio-option.js` — presentational wrappers around a real `<input>` inside a real `<label>`, so keyboard and focus semantics are native. Two platform facts they encode: native `change`/`input` are **not composed** and never cross the shadow boundary, so each re-dispatches a composed `change`; and a shared `name` does **not** give exclusivity across separate shadow roots, so `<radio-option>` groups require host-managed exclusivity (see `docs/form-controls.md`).
 
 ### Sync module (`modules/sync/`)
 
@@ -420,7 +439,7 @@ Its sibling `_lib/.lib-manifest.json` is a `path → sha256` receipt of every fi
 
 `npx socle remove <module>` — scans `app/` for import references to the module before removing; warns and requires explicit confirmation if any are found. Removes `_lib/modules/<module>/`, updates `lib-version.json`.
 
-Valid module names: `gestures`, `sync`, `images`, `modal-dialog`, `app-header`, `toast`, `reorder`, `filter-state`, `notifications`.
+Valid module names: `gestures`, `sync`, `images`, `modal-dialog`, `app-header`, `toast`, `reorder`, `filter-state`, `notifications`, `ui`.
 
 `npx socle manage` — interactive TUI showing all currently installed modules pre-selected; the developer toggles modules on/off and confirms; adds and removes are applied in batch using the same `addModule`/`removeModule` logic.
 
@@ -430,6 +449,8 @@ Valid module names: `gestures`, `sync`, `images`, `modal-dialog`, `app-header`, 
 
 - **`_lib/` contains zero domain concepts.** No match, score, competition, user, or any application-specific term belongs in library code. `_lib/` is pure infrastructure. Domain concepts live exclusively in `app/`.
 - **`_lib/` never imports from `app/`.** Dependency flows one way: `app/` → `_lib/`. Any violation breaks the update mechanism. This is a hard rule with no exceptions.
+- **No module imports another module — so shared behaviour goes in `core/`, never into a second private copy.** This rule says where shared code *lives*; it is not permission to duplicate. Before writing pointer handling, animation sequencing, storage access or any other non-trivial mechanism inside a module, check whether `core/` already has it, and whether another module already solved the same problem. If two modules need it, **hoist it to `core/` and make both use it** — that is what `core/scroll-claim.js` and `core/pointer-gesture.js` are, and both were extracted only after the duplication had already shipped and cost real bugs. Signals you are about to repeat it: you are copying a constant like a px threshold or a timeout from another module; you are re-deriving a decision whose comment in the other file says it was "established on-device"; or you find yourself writing a test that asserts two files agree. **A test that exists to keep two copies in sync is a bug report about the duplication, not a safety net** — `touch-action.test.js` asserted the gesture `touch-action` branch appeared exactly twice for several releases before the machine was finally hoisted.
+- **A new library component must compose with existing primitives, not compete with them.** A component that installs its own `pointerdown` cannot be used by a host that already runs a gesture disambiguator on the same element — the two fight for the pointer sequence and the axis claim, and whichever claims first starves the other. When behaviour might be driven by a host that already owns the input, invert control: let the consumer drive, as `modules/reorder/` does with its `dragStartEvent` and `swipe-row` does with `driven` + `swipeMove`/`swipeEnd`. The same applies to appearance — expose a custom property (`--swipe-row-reveal-bg`, `--swipe-row-action-width`) rather than hardcoding a value a second consumer will inevitably need to change, and keep the component's own skin strippable via `part=` so a host that *is* the card is not nesting two.
 - **CSS logical properties throughout.** Use `margin-inline-start` not `margin-left`, `padding-block` not `padding-top/bottom`, `border-inline-end` not `border-right`. This costs nothing now and makes RTL language support (V4) essentially free.
 - **Accessibility is tiered, not all-or-nothing.** Tier 1 (semantic HTML, keyboard navigation, touch targets, colour contrast, motion preferences) is required on every component — it costs almost nothing and benefits all users. Tier 2 (ARIA, screen reader support) is deferred to V4/V5 and prioritised when user feedback requests it. Shadow DOM makes ARIA non-trivial; form-heavy apps will be the trigger for this work. The `/a11y` command enforces Tier 1 as blocking and logs Tier 2 as advisory notes.
 - **Page components must include a `<main>` landmark.** Every page component's `template()` must contain a `<main>` element so assistive technologies can navigate directly to page content. This is a Tier 1 requirement and the established pattern from Phase 3.
@@ -500,7 +521,8 @@ Four distinct test scopes — do not mix them:
 - `lib-boundary.test.js` — verifies no `core/` or `modules/` file imports from `app/` or uses bare module specifiers
 - `css-logical-props.test.js` — verifies no directional CSS properties in `core/styles/`
 - `scaffold-tokens.test.js` — verifies all `%%TOKEN%%` placeholders are present in scaffold files
-- `touch-action.test.js` — verifies no `touch-action: none` on a scroll container, that horizontal gestures declare `pan-y pinch-zoom`, and that no module imports from another module
+- `touch-action.test.js` — verifies no `touch-action: none` on a scroll container, that the one gesture machine in `core/` concedes the axis it does not own, that no module sets `touch-action` for a gesture itself, and that no module imports from another module
+- `reference-coverage.test.js` — verifies every documented `modules/` entry point has a reference-app call site. A new export with no consumer must either be wired up or added to `EXEMPT` **with a reason** — the list is a visible backlog of known gaps, not a way to silence the check
 - These tests run automatically with `npm test` and act as a build-time guardrail
 
 **Reference app tests** (library developer, proves features work end-to-end):
