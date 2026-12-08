@@ -11,8 +11,10 @@ It has two ways to complete that action, set via the `commit` attribute — pick
 
 - [Quick start](#quick-start)
 - [The two commit modes](#the-two-commit-modes)
+- [Composing with the gesture library — `driven`](#composing-with-the-gesture-library--driven)
 - [Selection mode](#selection-mode)
 - [Deleting with undo](#deleting-with-undo)
+- [Styling](#styling)
 - [Accessibility](#accessibility)
 - [API reference](#api-reference)
 
@@ -58,6 +60,28 @@ row.addEventListener('row-commit', () => {
 ```
 
 Neither mode imports `modules/toast/` or calls `withUndo()` itself. No module in this library imports another module (`library_tests/touch-action.test.js` enforces this) — the same reason `modal-dialog` reimplements its own swipe handling against `core/scroll-claim.js` rather than depending on `modules/gestures/`. Pairing either mode's result with a toast-and-undo flow is host code's job, shown below.
+
+---
+
+## Composing with the gesture library — `driven`
+
+By default the row owns its own pointer handling: drop it in, swipe works, no wiring. That breaks down when the host already runs a gesture disambiguator on the same element — say a component using the [`Gestures`](gestures.md) mixin for hold-drag *and* swipe on one surface. Two independent handlers on one element fight each other for the pointer sequence and the axis claim, and whichever claims first starves the other.
+
+The `driven` attribute solves this by inverting control. A driven row installs **no** `pointerdown`, `click`, or `keydown` listener and no scroll claim — the host's existing disambiguator drives it:
+
+```js
+class GoalItem extends Gestures(AppElement) {
+  onSwipeMove(e) { this._row.swipeMove(e.dx); }
+  onSwipe(e)     { this._row.swipeEnd(e.dx); }
+  onTap()        { this._row.close(); }
+}
+```
+
+`swipeMove(dx)`/`swipeEnd(dx)` take the horizontal distance from the gesture's start — exactly what the gesture library already reports as `e.dx`. The row's own pointer handlers call these same two methods, so the reveal maths has one implementation with two entry points, not a parallel driven code path.
+
+This is the same consumer-initiated shape [`reorder`](reorder.md) uses for its drag, and for the same reason: it's how a module gets gesture behaviour without importing `modules/gestures/`, which [no module may do](shared-code.md).
+
+Focus handling stays wired in driven mode — it's not pointer input, and the keyboard reveal is pure accessibility. Selection stays available as rendering state (set `selecting`/`selected` from the host), but a driven row won't toggle it from taps; the host owns that decision along with every other input.
 
 ---
 
@@ -109,6 +133,26 @@ deleteBtn.addEventListener('click', async () => {
 
 ---
 
+## Styling
+
+Two custom properties, both with sensible defaults:
+
+| Property | Default | What it sets |
+|---|---|---|
+| `--swipe-row-action-width` | `64px` | Width of the slotted action control, and therefore how far the row opens |
+| `--swipe-row-reveal-bg` | `var(--color-danger)` | Background behind the action control |
+
+The reveal background is deliberately **not** hardcoded to danger-red — the revealed control is whatever the host slots in, and it isn't always a delete. A row whose action is "Archive" or "Mark failed" should set `--swipe-row-reveal-bg: var(--color-warning)` to match its actual consequence.
+
+```css
+goal-item::part(reveal) { /* or simply set the property on the host */ }
+swipe-row.archive { --swipe-row-reveal-bg: var(--color-warning); }
+```
+
+`part="row"`, `part="reveal"`, and `part="content"` are exposed for anything the custom properties don't cover.
+
+---
+
 ## Accessibility
 
 Swipe has no keyboard equivalent, so the revealed action must be reachable without one — this is Tier 1, not optional. The slotted action button is ordinary light-DOM content: it's already in the tab order even while visually translated off-screen. Focusing it brings the reveal into view (no animation), so a keyboard user sees the control they just tabbed to instead of an invisible focus ring. Tabbing away closes it again, unless the row is genuinely open from a swipe.
@@ -133,9 +177,21 @@ Boolean. Suspends swipe, shows the row's checkbox, and switches tap to toggle se
 
 Boolean. Reflects into the row's checkbox. Toggled automatically on tap while `selecting` is true, or set directly by the host (e.g. a "select all" control).
 
+### `driven` attribute / property
+
+Boolean, set before connect. Suppresses all of the row's own input handling so a host gesture disambiguator can drive it. See [Composing with the gesture library](#composing-with-the-gesture-library--driven).
+
 ### `open` (read-only property)
 
 `true` while the reveal is open.
+
+### `swipeMove(dx)` / `swipeEnd(dx)`
+
+Drive the reveal from a host gesture. `dx` is the horizontal distance from the gesture's start. `swipeMove` returns the clamped offset actually applied. Called internally by the row's own handlers too, so behaviour is identical in both modes.
+
+### `close({ animate })`
+
+Closes the reveal. For a driven host to call from its own tap handling.
 
 ### `collapse()`
 

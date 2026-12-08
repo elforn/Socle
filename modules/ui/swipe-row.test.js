@@ -7,11 +7,12 @@ import './swipe-row.js';
 HTMLElement.prototype.setPointerCapture = () => {};
 HTMLElement.prototype.releasePointerCapture = () => {};
 
-function mount({ selecting = false, selected = false, actionWidth = 64, commit } = {}) {
+function mount({ selecting = false, selected = false, actionWidth = 64, commit, driven = false } = {}) {
   const el = document.createElement('swipe-row');
   if (selecting) el.setAttribute('selecting', '');
   if (selected) el.setAttribute('selected', '');
   if (commit) el.setAttribute('commit', commit);
+  if (driven) el.setAttribute('driven', '');
   el.innerHTML = `
     <span>Row content</span>
     <button slot="action" aria-label="Delete">x</button>
@@ -337,5 +338,79 @@ describe('swipe-row', () => {
     content.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true }));
     expect(el.open).toBe(true);
     expect(content.style.getPropertyValue('--swipe-x')).toBe('-80px');
+  });
+
+  it('the reveal background is overridable, not locked to danger', () => {
+    const el = mount();
+    expect(el.template()).toContain('var(--swipe-row-reveal-bg, var(--color-danger))');
+  });
+
+  describe('driven mode', () => {
+    it('installs no pointer handling of its own, so a host gesture cannot be fought', () => {
+      const el = mount({ actionWidth: 80, driven: true });
+      const content = el.shadowRoot.querySelector('.content');
+      // The exact sequence that opens a non-driven row does nothing here.
+      swipe(content, { from: 200, to: 100 });
+      expect(el.open).toBe(false);
+      expect(content.style.getPropertyValue('--swipe-x')).toBe('');
+    });
+
+    it('opens when the host drives it past the threshold', () => {
+      const el = mount({ actionWidth: 80, driven: true });
+      el.swipeMove(-45);
+      expect(el.shadowRoot.querySelector('.content').style.getPropertyValue('--swipe-x')).toBe('-45px');
+      el.swipeEnd(-45);
+      expect(el.open).toBe(true);
+    });
+
+    it('closes when the host drives it back under the threshold', () => {
+      const el = mount({ actionWidth: 80, driven: true });
+      el.swipeEnd(-45);
+      expect(el.open).toBe(true);
+      el.swipeEnd(45); // from the open base, back out past the threshold
+      expect(el.open).toBe(false);
+    });
+
+    it('a short driven swipe snaps back without opening', () => {
+      const el = mount({ actionWidth: 80, driven: true });
+      el.swipeMove(-20);
+      el.swipeEnd(-20);
+      expect(el.open).toBe(false);
+    });
+
+    it('clamps the drag to the reveal width', () => {
+      const el = mount({ actionWidth: 80, driven: true });
+      expect(el.swipeMove(-500)).toBe(-80);
+      expect(el.swipeMove(500)).toBe(0);
+    });
+
+    it('commit="release" still commits from a driven swipe', () => {
+      const el = mount({ actionWidth: 80, driven: true, commit: 'release' });
+      const onCommit = vi.fn();
+      el.addEventListener('row-commit', onCommit);
+      el.swipeEnd(-45);
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(el.open).toBe(false);
+    });
+
+    it('close() lets the host close the reveal on its own tap handling', () => {
+      const el = mount({ actionWidth: 80, driven: true });
+      el.swipeEnd(-45);
+      expect(el.open).toBe(true);
+      el.close();
+      expect(el.open).toBe(false);
+    });
+
+    it('keeps the focus-reveal, which is a11y rather than pointer input', () => {
+      const el = mount({ actionWidth: 80, driven: true });
+      const btn = el.querySelector('[slot="action"]');
+      btn.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+      expect(el.open).toBe(true);
+    });
+
+    it('does not add a tab stop of its own — the host owns keyboard entry', () => {
+      const el = mount({ driven: true, selecting: true });
+      expect(el.shadowRoot.querySelector('.content').hasAttribute('tabindex')).toBe(false);
+    });
   });
 });

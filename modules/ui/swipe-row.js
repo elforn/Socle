@@ -21,6 +21,18 @@ const FALLBACK_REVEAL_WIDTH = 64;
 // Neither mode imports modules/toast/ — no module imports another module
 // (library_tests/touch-action.test.js) — so pairing `row-commit` or a tap on
 // the action slot with toast()/withUndo() happens in host code, not in here.
+//
+// Two input modes, set via the `driven` attribute:
+//   - default: the row owns its own pointer handling. Zero wiring, for a host
+//     with no other gestures on the same element.
+//   - `driven`: the row installs NO pointer, click or keydown listener and no
+//     scroll claim; the host's existing gesture disambiguator drives it by
+//     calling swipeMove(dx) / swipeEnd(dx) / close(). This is how the row
+//     composes with modules/gestures/ without importing it — the same
+//     consumer-initiated shape modules/reorder/ uses for its drag, and for the
+//     same reason: a second handler on one element would fight the first for
+//     the pointer sequence and the axis claim. Focus handling stays in both
+//     modes; it is not pointer input and the keyboard reveal is pure a11y.
 export class SwipeRow extends AppElement {
   static get observedAttributes() {
     return ['selecting', 'selected'];
@@ -40,13 +52,15 @@ export class SwipeRow extends AppElement {
           overflow: hidden;
         }
 
+        /* Not locked to --color-danger: the revealed control is whatever the
+           host slots in, and it is not always a delete. */
         .reveal {
           position: absolute;
           inset-block: 0;
           inset-inline-end: 0;
           display: flex;
           align-items: stretch;
-          background: var(--color-danger);
+          background: var(--swipe-row-reveal-bg, var(--color-danger));
         }
         .reveal.armed { filter: brightness(0.9); }
 
@@ -136,15 +150,19 @@ export class SwipeRow extends AppElement {
     this._isOpen = false;
     this._check.checked = this.selected;
 
-    this.listen(this._content, 'pointerdown', this._onDown);
-    this.listen(this._content, 'click', this._onClick);
-    this.listen(this._content, 'keydown', this._onKeyDown);
-    this.listen(this, 'click', this._onActionSlotClick);
+    // Focus handling is not pointer input — it stays wired in driven mode too.
     this.listen(this, 'focusin', this._onFocusIn);
     this.listen(this, 'focusout', this._onFocusOut);
-    // Permanent, not per-gesture — see core/scroll-claim.js.
-    this._removeScrollClaim = attachScrollClaim(this._content, () => this._claim === 'x');
-    this._syncContentTabIndex();
+
+    if (!this.driven) {
+      this.listen(this._content, 'pointerdown', this._onDown);
+      this.listen(this._content, 'click', this._onClick);
+      this.listen(this._content, 'keydown', this._onKeyDown);
+      this.listen(this, 'click', this._onActionSlotClick);
+      // Permanent, not per-gesture — see core/scroll-claim.js.
+      this._removeScrollClaim = attachScrollClaim(this._content, () => this._claim === 'x');
+      this._syncContentTabIndex();
+    }
   }
 
   unsubscribe() {
@@ -158,7 +176,7 @@ export class SwipeRow extends AppElement {
     if (!this._content) return; // attribute set before first connect
     if (name === 'selecting') {
       this._closeReveal({ animate: false });
-      this._syncContentTabIndex();
+      if (!this.driven) this._syncContentTabIndex();
     }
     if (name === 'selected') this._check.checked = this.selected;
   }
@@ -182,7 +200,40 @@ export class SwipeRow extends AppElement {
   get commit() { return this.getAttribute('commit') === 'release' ? 'release' : 'tap'; }
   set commit(v) { this.setAttribute('commit', v); }
 
+  // Set before connect — read once in subscribe() to decide whether to wire
+  // the row's own input handling at all.
+  get driven() { return this.hasAttribute('driven'); }
+  set driven(v) { this.toggleAttribute('driven', !!v); }
+
   get open() { return this._isOpen; }
+
+  // ── Driving the reveal ──────────────────────────────────────────────────
+  // The row's own pointer handlers call these too, so the reveal maths has one
+  // implementation with two entry points rather than a parallel driven path.
+  // `dx` is the horizontal distance from the gesture's start, exactly what
+  // modules/gestures/ already reports as `e.dx`.
+
+  swipeMove(dx) {
+    const w = this._revealWidth();
+    const x = Math.max(-w, Math.min(0, (this._isOpen ? -w : 0) + dx));
+    this._content.classList.add('dragging');
+    this._content.style.setProperty('--swipe-x', `${x}px`);
+    // Visual cue that release will commit — only meaningful in that mode;
+    // ui.md's "slight colour intensification" at the threshold.
+    if (this.commit === 'release') this._reveal.classList.toggle('armed', -x >= w * OPEN_RATIO);
+    return x;
+  }
+
+  swipeEnd(dx) {
+    this._content.classList.remove('dragging');
+    const w = this._revealWidth();
+    const x = Math.max(-w, Math.min(0, (this._isOpen ? -w : 0) + dx));
+    if (x > -w * OPEN_RATIO) { this._closeReveal(); return; }
+    if (this.commit === 'release') this._commit();
+    else this._openReveal();
+  }
+
+  close({ animate = true } = {}) { this._closeReveal({ animate }); }
 
   // Plays the deletion collapse and resolves once it finishes. The caller
   // removes the item from its own data afterwards — this component never
@@ -314,33 +365,18 @@ export class SwipeRow extends AppElement {
       }
       this._dragPhase = 'swipe';
       this._content.setPointerCapture(e.pointerId);
-      this._content.classList.add('dragging');
     }
 
-    const w = this._revealWidth();
-    const base = this._isOpen ? -w : 0;
-    const x = Math.max(-w, Math.min(0, base + dx));
-    this._content.style.setProperty('--swipe-x', `${x}px`);
-    // Visual cue that release will commit — only meaningful in that mode;
-    // ui.md's "slight colour intensification" at the threshold.
-    if (this.commit === 'release') this._reveal.classList.toggle('armed', -x >= w * OPEN_RATIO);
+    this.swipeMove(dx);
   };
 
   _onUp = (e) => {
     clearTimeout(this._longPressTimer);
     this._removeDragListeners();
     if (this._dragPhase !== 'swipe') { this._dragPhase = 'idle'; return; }
-    this._content.classList.remove('dragging');
     e.preventDefault(); // suppress the synthetic click after a real drag
     this._suppressClick = true;
-    const w = this._revealWidth();
-    const dx = e.clientX - this._dragStartX;
-    const base = this._isOpen ? -w : 0;
-    const x = Math.max(-w, Math.min(0, base + dx));
-    const pastThreshold = x <= -w * OPEN_RATIO;
-    if (pastThreshold && this.commit === 'release') this._commit();
-    else if (pastThreshold) this._openReveal();
-    else this._closeReveal();
+    this.swipeEnd(e.clientX - this._dragStartX);
     this._dragPhase = 'idle';
   };
 
