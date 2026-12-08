@@ -146,6 +146,27 @@ To retheme an app, override two variables in your own stylesheet:
 
 Everything that uses accent — buttons, highlights, active states — updates automatically.
 
+### Where to put overrides
+
+**In the `<style>` block in your own `index.html`**, which already sits immediately after the tokens stylesheet:
+
+```html
+<link rel="stylesheet" href="_lib/core/styles/tokens.css" />
+<style>
+  :root {
+    --radius-md: 12px;      /* keep the softer corners this app was designed around */
+    --touch-target: 44px;   /* this app's users wear gloves */
+  }
+  /* …the rest of your app-level styles */
+</style>
+```
+
+This works for **any** token, not just colour, and it survives updates: `index.html` is developer-owned, so `socle update` never rewrites it. `tokens.css` *is* library-owned and gets replaced wholesale on update, so **never edit `tokens.css` directly** — your change would be flagged as a local modification and you would be choosing between keeping it and taking every other token change in that release.
+
+Custom properties cascade into shadow DOM, so an override here reaches every component in the app with no further wiring.
+
+> `--color-accent` is the one exception that is *also* handled by the CLI: it is asked for at scaffold time and preserved across updates by rewriting `tokens.css` in place. Overriding it in `index.html` works too and takes precedence.
+
 ## Available tokens
 
 ### Colour
@@ -186,6 +207,23 @@ margin-block-end: var(--space-lg);  /* 24px */
 | `--space-lg` | 24px |
 | `--space-xl` | 32px |
 | `--space-2xl` | 48px |
+
+### Border radius
+
+```css
+border-radius: var(--radius-md);    /* 8px — cards, inputs, buttons */
+border-radius: var(--radius-full);  /* pills, avatars, toasts */
+```
+
+| Token | Value | Typical use |
+|---|---|---|
+| `--radius-sm` | 4px | checkboxes, small chips, menu items |
+| `--radius-md` | 8px | cards, inputs, buttons |
+| `--radius-lg` | 14px | list rows, panels, toasts with actions |
+| `--radius-xl` | 20px | bottom-sheet top corners |
+| `--radius-full` | 9999px | pills, avatars, circular icon buttons |
+
+The scale steps by roughly 1.75× so sizes stay distinguishable without any one feeling arbitrary. If you change one, check it against its neighbours — a single value moved in isolation is what makes a scale look accidental.
 
 ### Touch targets
 
