@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { boot, dispatch, reset } from '../../_lib/core/store/store.js';
+import { _resetToast } from '../../_lib/modules/toast/toast.js';
 import { reducer } from '../../app/store/reducer.js';
 import '../../app/strings.js';
 import '../../app/pages/home-page.js';
@@ -26,7 +27,10 @@ function mount(year = 2026) {
   return el;
 }
 
-afterEach(() => { document.body.innerHTML = ''; reset(); });
+// _resetToast matters here: the toast module caches its container, and clearing
+// document.body detaches it without the module noticing — later toasts would
+// then render into a node no longer in the document.
+afterEach(() => { _resetToast(); document.body.innerHTML = ''; reset(); });
 
 describe('home-page — structure', () => {
   it('renders a <main> landmark', () => {
@@ -175,6 +179,45 @@ describe('home-page — store integration', () => {
       expect(el.shadowRoot.querySelector('#milestone-list').querySelectorAll('goal-item').length).toBe(0)
     );
   });
+});
+
+// Swipe-to-delete used to dispatch *:deleted with no undo at all, while the
+// dialog's own delete button had one — the same destructive action was
+// recoverable or not depending on which route reached it.
+describe('home-page — swipe-to-delete is undoable', () => {
+  for (const [section, list, prefix, idPrefix] of [
+    ['capstone',  '#capstone-list',  'goal',      'g'],
+    ['milestone', '#milestone-list', 'milestone', 'm'],
+    ['wow',       '#wow-list',       'wow',       'w'],
+  ]) {
+    it(`restores a deleted ${section} goal, with its progress, on undo`, async () => {
+      await boot({ dbName: freshName(), reducer });
+      const el = mount(2026);
+      const id = `${idPrefix}1`;
+      await dispatch(`${prefix}:title-set`, { year: '2026', id, title: 'Keep me' });
+      await dispatch(`${prefix}:progress-set`, { year: '2026', id, percentage: 60 });
+
+      const listEl = el.shadowRoot.querySelector(list);
+      await vi.waitFor(() => expect(listEl.querySelectorAll('goal-item').length).toBe(1));
+
+      listEl.querySelector('goal-item').dispatchEvent(new CustomEvent('goal-delete', {
+        bubbles: true, composed: true, detail: { goal: { id, title: 'Keep me', percentage: 60 } },
+      }));
+      await vi.waitFor(() => expect(listEl.querySelectorAll('goal-item').length).toBe(0));
+
+      // The toast carries the undo action — same mechanism as the dialog path.
+      const undoBtn = [...document.querySelectorAll('.socle-toast-btn')].at(-1);
+      expect(undoBtn, 'a delete must offer an undo').toBeTruthy();
+      undoBtn.click();
+
+      await vi.waitFor(() => expect(listEl.querySelectorAll('goal-item').length).toBe(1));
+      // Progress survives the round trip — the reducer's upsert would otherwise
+      // bring the goal back at 0.
+      await vi.waitFor(() =>
+        expect(listEl.querySelector('goal-item').shadowRoot.querySelector('.fill').style.width).toBe('60%')
+      );
+    });
+  }
 });
 
 describe('home-page — goal dialog activity', () => {

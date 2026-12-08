@@ -1,8 +1,7 @@
 import { AppElement } from '../../../_lib/core/app-element.js';
 import { Gestures } from '../../../_lib/modules/gestures/gestures.js';
+import '../../../_lib/modules/ui/swipe-row.js';
 import { t } from '../../../_lib/core/strings.js';
-
-const REVEAL_WIDTH = 80;
 
 class GoalItem extends Gestures(AppElement) {
   set goal(value) {
@@ -13,7 +12,7 @@ class GoalItem extends Gestures(AppElement) {
   set editMode(v) {
     this._editMode = Boolean(v);
     this.classList.toggle('edit-mode', this._editMode);
-    if (this._bar) this._closeReveal();
+    this._closeReveal();
     if (this.shadowRoot) this._updateActionBtn();
   }
 
@@ -26,27 +25,37 @@ class GoalItem extends Gestures(AppElement) {
           overflow: hidden;
           border-radius: var(--radius-md);
           box-shadow: var(--shadow-card);
+
+          /* swipe-row owns the reveal; these tell it how wide to open and what
+             colour sits behind the action, which here tracks what the action
+             actually does rather than always reading as a delete. */
+          --swipe-row-action-width: 80px;
+          --swipe-row-reveal-bg: var(--color-warning);
         }
+        :host(.edit-mode) { --swipe-row-reveal-bg: var(--color-danger); }
+        :host(.failed)    { --swipe-row-reveal-bg: var(--color-success); }
+
+        /* The row's default skin is a card; this component is the card, and
+           .bar below is its surface. Strip the inner one rather than nesting
+           two backgrounds, paddings and radii. */
+        swipe-row::part(content) {
+          background: none;
+          box-shadow: none;
+          border-radius: 0;
+          padding: 0;
+          min-block-size: 0;
+        }
+        swipe-row::part(row) { border-radius: var(--radius-md); }
 
         .action-btn {
-          position: absolute;
-          inset-block: 0;
-          inset-inline-end: 0;
-          inline-size: ${REVEAL_WIDTH}px;
           color: var(--color-text-inverse);
+          background: none;
           border: none;
           cursor: pointer;
           font-size: var(--font-size-caption);
           font-weight: var(--font-weight-semibold);
           font-family: var(--font-family);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: var(--color-warning);
         }
-
-        :host(.edit-mode) .action-btn  { background: var(--color-danger); }
-        :host(.failed) .action-btn     { background: var(--color-success); }
 
         .bar {
           position: relative;
@@ -60,8 +69,6 @@ class GoalItem extends Gestures(AppElement) {
           padding-inline: var(--space-3);
           cursor: pointer;
           user-select: none;
-          transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
-          will-change: transform;
         }
 
         .fill {
@@ -168,29 +175,31 @@ class GoalItem extends Gestures(AppElement) {
       </style>
 
       <span role="status" class="sr-only" id="announce"></span>
-      <button class="action-btn" id="action">${t('goal-item.fail')}</button>
-      <div class="bar"
-           tabindex="0"
-           role="slider"
-           aria-label="${this._goal?.title ?? ''}"
-           aria-valuemin="0"
-           aria-valuemax="100"
-           aria-valuenow="0">
-        <div class="fill" style="width:0%"></div>
-        <span class="title"></span>
-        <span class="pct-label" hidden></span>
-      </div>
+      <swipe-row driven>
+        <button slot="action" class="action-btn" id="action">${t('goal-item.fail')}</button>
+        <div class="bar"
+             tabindex="0"
+             role="slider"
+             aria-label="${this._goal?.title ?? ''}"
+             aria-valuemin="0"
+             aria-valuemax="100"
+             aria-valuenow="0">
+          <div class="fill" style="width:0%"></div>
+          <span class="title"></span>
+          <span class="pct-label" hidden></span>
+        </div>
+      </swipe-row>
     `;
   }
 
   subscribe() {
     this.setAttribute('role', 'listitem');
+    this._row      = this.shadowRoot.querySelector('swipe-row');
     this._bar      = this.shadowRoot.querySelector('.bar');
     this._fill     = this.shadowRoot.querySelector('.fill');
     this._title    = this.shadowRoot.querySelector('.title');
     this._pctLabel = this.shadowRoot.querySelector('.pct-label');
     this._announce = this.shadowRoot.querySelector('#announce');
-    this._revealed = false;
     this._failed   = false;
     this._editMode = this._editMode ?? false;
 
@@ -249,7 +258,6 @@ class GoalItem extends Gestures(AppElement) {
   onHoldDragStart() {
     this._closeReveal();
     this.classList.add('hold-active');
-    this._bar.style.transition = 'none';
     this._setDragMode(true);
   }
 
@@ -268,7 +276,6 @@ class GoalItem extends Gestures(AppElement) {
 
   onHoldDragEnd() {
     this.classList.remove('hold-active');
-    this._bar.style.transition = '';
     this._setDragMode(false);
     if (this._pct === 100) this._celebrate();
     this._emitProgress();
@@ -278,22 +285,17 @@ class GoalItem extends Gestures(AppElement) {
     return this._editMode || this._failed || this._pct < 100;
   }
 
+  // The host mixin stays the single gesture disambiguator — swipe, hold-drag
+  // and tap all start on this one surface — and drives the row's reveal from
+  // its own handlers. See docs/swipe-row.md → driven.
   onSwipeMove(e) {
     if (!this._canSwipe) return;
-    this._bar.style.transition = 'none';
-    const base   = this._revealed ? -REVEAL_WIDTH : 0;
-    const offset = Math.max(-REVEAL_WIDTH, Math.min(0, base + e.dx));
-    this._bar.style.transform = `translateX(${offset}px)`;
+    this._row.swipeMove(e.dx);
   }
 
   onSwipe(e) {
-    this._bar.style.transition = '';
-    if (e.direction === 'left' && this._canSwipe) {
-      this._bar.style.transform = `translateX(-${REVEAL_WIDTH}px)`;
-      this._revealed = true;
-    } else {
-      this._closeReveal();
-    }
+    if (!this._canSwipe) { this._closeReveal(); return; }
+    this._row.swipeEnd(e.dx);
   }
 
   // ── Private ───────────────────────────────────────────────────────────────
@@ -314,10 +316,10 @@ class GoalItem extends Gestures(AppElement) {
     setTimeout(() => this.classList.remove('peek-hint'), delay + 450);
   }
 
+  get _revealed() { return !!this._row?.open; }
+
   _closeReveal() {
-    this._bar.style.transition = '';
-    this._bar.style.transform  = '';
-    this._revealed = false;
+    this._row?.close();
   }
 
   _setPct(pct) {

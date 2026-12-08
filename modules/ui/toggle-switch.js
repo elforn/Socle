@@ -11,7 +11,7 @@ import { AppElement } from '../../core/app-element.js';
 // them (verified: happy-dom and the DOM spec agree). This re-dispatches a
 // plain 'change' event with { bubbles: true, composed: true } so it behaves
 // like listening to a native input from the outside.
-export class ToggleSwitch extends AppElement {
+class ToggleSwitch extends AppElement {
   static get observedAttributes() {
     return ['checked', 'disabled'];
   }

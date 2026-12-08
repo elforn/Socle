@@ -246,9 +246,7 @@ class HomePage extends AppElement {
     };
     this._capstoneList.addEventListener('goal-progress', this._onCapstoneProgress);
 
-    this._onCapstoneDelete = e => {
-      Store.dispatch('goal:deleted', { year: String(this._year), id: e.detail.goal.id });
-    };
+    this._onCapstoneDelete = e => this._deleteWithUndo('capstone', e.detail.goal);
     this._capstoneList.addEventListener('goal-delete', this._onCapstoneDelete);
 
     this._onAddCapstone = () => {
@@ -272,9 +270,7 @@ class HomePage extends AppElement {
     };
     this._milestoneList.addEventListener('goal-progress', this._onMilestoneProgress);
 
-    this._onMilestoneDelete = e => {
-      Store.dispatch('milestone:deleted', { year: String(this._year), id: e.detail.goal.id });
-    };
+    this._onMilestoneDelete = e => this._deleteWithUndo('milestone', e.detail.goal);
     this._milestoneList.addEventListener('goal-delete', this._onMilestoneDelete);
 
     this._onAddMilestone = () => {
@@ -298,9 +294,7 @@ class HomePage extends AppElement {
     };
     this._wowList.addEventListener('goal-progress', this._onWowProgress);
 
-    this._onWowDelete = e => {
-      Store.dispatch('wow:deleted', { year: String(this._year), id: e.detail.goal.id });
-    };
+    this._onWowDelete = e => this._deleteWithUndo('wow', e.detail.goal);
     this._wowList.addEventListener('goal-delete', this._onWowDelete);
 
     this._onAddWow = () => {
@@ -358,6 +352,25 @@ class HomePage extends AppElement {
       }
     };
     this._dialog.addEventListener('goal-delete', this._onDialogDelete);
+  }
+
+  // Shared by all three sections' swipe-to-delete. Restores progress as well as
+  // the title: the reducer's upsert recreates a deleted item at percentage 0, so
+  // title-set alone would silently drop how far along the goal was — including
+  // the -1 that means "failed".
+  _deleteWithUndo(section, goal) {
+    const prefix = EVENT_PREFIX[section];
+    const year   = String(this._year);
+    withUndo({
+      getSnapshot: () => ({ ...goal }),
+      apply: () => Store.dispatch(`${prefix}:deleted`, { year, id: goal.id }),
+      restore: snapshot => {
+        Store.dispatch(`${prefix}:title-set`, { year, id: snapshot.id, title: snapshot.title });
+        Store.dispatch(`${prefix}:progress-set`, { year, id: snapshot.id, percentage: snapshot.percentage ?? 0 });
+      },
+      message: t('home.toast-goal-deleted'),
+      undoLabel: t('home.toast-undo'),
+    });
   }
 
   unsubscribe() {

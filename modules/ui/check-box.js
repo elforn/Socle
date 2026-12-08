@@ -3,7 +3,7 @@ import { AppElement } from '../../core/app-element.js';
 // Presentational wrapper around a real <input type="checkbox">. See
 // toggle-switch.js for why 'change' is re-dispatched rather than relying on
 // the native event — it doesn't cross the shadow boundary.
-export class CheckBox extends AppElement {
+class CheckBox extends AppElement {
   static get observedAttributes() {
     return ['checked', 'disabled'];
   }

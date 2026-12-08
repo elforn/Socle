@@ -33,7 +33,7 @@ const FALLBACK_REVEAL_WIDTH = 64;
 //     same reason: a second handler on one element would fight the first for
 //     the pointer sequence and the axis claim. Focus handling stays in both
 //     modes; it is not pointer input and the keyboard reveal is pure a11y.
-export class SwipeRow extends AppElement {
+class SwipeRow extends AppElement {
   static get observedAttributes() {
     return ['selecting', 'selected'];
   }

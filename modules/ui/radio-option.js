@@ -14,7 +14,7 @@ import { AppElement } from '../../core/app-element.js';
 // correctly typed for any AT that inspects it directly), but the host is
 // responsible for exclusivity: listen for `change` on every option in the
 // group and set `.checked` on each one yourself. See docs/radio-option.md.
-export class RadioOption extends AppElement {
+class RadioOption extends AppElement {
   static get observedAttributes() {
     return ['checked', 'disabled', 'name', 'value'];
   }
