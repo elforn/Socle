@@ -12,10 +12,10 @@ You run the CLI, choose your modules, and get a project where you own every line
 - Append-only event log as the data model — audit trail, undo, and P2P sync readiness from day one
 - Web Components throughout — Shadow DOM, adoptedStyleSheets, a reactive store, no virtual DOM
 - History API router with SW navigation intercept — no hash URLs, no full reloads
-- Gesture library — tap, long press, swipe, hold-drag, and more
+- Gesture library — tap, long press, swipe, hold-drag, with keyboard alternatives
 - Toast notifications — action buttons, undo support, pause on hover/focus, swipe-to-dismiss
 - Multilingual support — locale registry, `t()` helper, locale switching with persistence
-- CSS token system — retheme any app by changing two variables
+- CSS token system — retheme any app by changing two variables; override any token without fighting updates
 - Copy-into-project distribution — you own `_lib/`, update it on your terms
 
 ## Quick start
@@ -110,14 +110,14 @@ Firefox and Chrome on Android and desktop. iOS Safari is not supported — users
 
 ## Status
 
-**Current version: 1.6.0** — see [CHANGELOG.md](CHANGELOG.md)
+**Current version: 1.7.4** — see [CHANGELOG.md](CHANGELOG.md)
 
 | Module | Status |
 |--------|--------|
 | Core — AppElement, Router, Store, IDB | ✅ Complete |
 | SW lifecycle — offline caching, update flow, update banner | ✅ Complete |
 | Claude Code integration — slash commands, /setup-claude | ✅ Complete |
-| Gesture library — tap, long press, swipe, hold-drag, keyboard parity (mixin and `Gestures.attach`) | ✅ Complete |
+| Gesture library — tap, long press, swipe, hold-drag, keyboard parity (mixin and `Gestures.attach`, over one shared primitive in `core/`) | ✅ Complete |
 | Multilingual support — locale registry, t(), locale switching | ✅ Complete |
 | Sync — binary export/import, event-log and simple store | ✅ Complete |
 | CLI — scaffold, update, add/remove modules, cert wizard | ✅ Complete |
@@ -126,6 +126,7 @@ Firefox and Chrome on Android and desktop. iOS Safari is not supported — users
 | Reorder — drag-to-reorder, cross-section, keyboard parity | ✅ Complete |
 | Filter state — localStorage-backed filter/search persistence | ✅ Complete |
 | Notifications — opt-in digests, dedup, periodic sync | ✅ Complete |
+| UI elements — swipe-row, toggle, checkbox, radio | 🚧 Growing — more elements planned |
 | P2P sync | 📋 Planned V2 |
 
 ## Contributing

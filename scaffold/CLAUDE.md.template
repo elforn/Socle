@@ -14,7 +14,7 @@ Installed modules: {{MODULES}}
 - IndexedDB via `_lib/core/idb/` — append-only event log
 - History API router from `_lib/core/router/`
 - Service worker with offline-first caching
-- Accent colour: `{{ACCENT_COLOR}}` — change via `--color-accent` in `_lib/core/styles/tokens.css`
+- Accent colour: `{{ACCENT_COLOR}}`. To change it — or any other token — add a `:root` override to the `<style>` block in `index.html`. That file is yours, so `socle update` never overwrites it. Do **not** edit `_lib/core/styles/tokens.css`: it is library-owned and replaced wholesale on update.
 - Target browsers: Firefox and Android Chrome. iOS Safari is not supported — direct users to install Firefox.
 
 ---

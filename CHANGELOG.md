@@ -10,6 +10,76 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.8.0] — 2026-12-08
+
+Adds `modules/ui/`, the first opinionated UI element set, and consolidates the
+four separate copies of the pointer-gesture machine into one primitive in
+`core/`. Also tightens the border-radius scale, which changes how every app
+looks on update — see **Changed** before upgrading.
+
+### Added
+- **`modules/ui/`** — new optional module, `npx socle add ui`. One
+  self-registering element per file and no barrel/index, so the build only
+  bundles the elements you actually import.
+  - `<swipe-row>` — swipe-to-reveal list row. `commit="tap"` (default) never
+    completes the action from the swipe itself and requires an explicit tap on
+    the revealed control; use it for anything destructive. `commit="release"`
+    completes on crossing the threshold and releasing, for lighter reversible
+    actions. `driven` hands all input to a host that already owns the gesture.
+    Pairs with `withUndo()` in your own code — see `docs/swipe-row.md`.
+  - `<toggle-switch>`, `<check-box>`, `<radio-option>` — wrappers around a real
+    `<input>` inside a real `<label>`, so keyboard and focus behaviour is
+    native. See `docs/form-controls.md`.
+- **`core/pointer-gesture.js`** — `attachPointerGesture(element, handlers,
+  options)`. The gesture machine `modules/gestures/` is now a thin adapter over.
+  App code should keep using the `Gestures` mixin or `Gestures.attach`; this is
+  for a module that needs gestures and so cannot import another module.
+- `onSwipeCancel` joins the gesture vocabulary. An interrupted drag delivers no
+  `pointerup`, so `onSwipe` never fires — without this, anything `onSwipeMove`
+  had moved stayed stranded mid-transform. **If you implement `onSwipeMove`,
+  implement `onSwipeCancel`.**
+- `modules/gestures/gestures.js` now exports `LONG_PRESS_DELAY`.
+
+### Changed
+- **Border radius is tighter: `--radius-sm/md/lg/xl` go from `6/12/20/28` to
+  `4/8/14/20`.** Every component using these tokens looks slightly less rounded
+  after you update. To keep the old values, or any others, put them in the
+  `<style>` block of your own `index.html` — it is developer-owned, so `socle
+  update` never overwrites it, and it wins on cascade order:
+  ```html
+  <style>
+    :root { --radius-md: 12px; --radius-lg: 20px; }
+  </style>
+  ```
+  `docs/theming.md` now documents this for every token. Never edit
+  `_lib/core/styles/tokens.css` directly — it is replaced on update.
+- A confirmed hold now pulses `navigator.vibrate(40)` for `onLongPress` as well
+  as hold-drag activation. Remove any `navigator.vibrate` call of your own from
+  a long-press handler or it will double-fire.
+- `modal-dialog`'s sheet handle commits a dismiss drag as soon as it moves,
+  instead of after 18px. The handle has nothing tappable on it, so the wait was
+  pure lag; it should feel more responsive, not different.
+- Gesture handlers are collected from the instance at `connectedCallback` as
+  before, and all existing handler names behave identically. No migration
+  needed for app code.
+
+### Fixed
+- An interrupted swipe (`pointercancel` mid-drag) notified nothing, leaving
+  moved content stranded. Now reports `onSwipeCancel`.
+- `onSwipe` reported horizontal metrics (`dy: 0`, velocity from `dx`) even for a
+  vertical gesture. Both `onSwipe` and `onSwipeMove` now report along the axis
+  the gesture owns.
+- A `touch-action` set by a gesture is restored when the gesture detaches, so a
+  consumer that attaches and detaches on its own state cannot leave an axis
+  conceded for a gesture that is no longer there.
+- Reference app: deleting a goal by swipe had no undo at all, while deleting the
+  same goal from its dialog did. All three lists now offer undo, and restore the
+  goal's progress rather than bringing it back at 0%.
+- Reference app: hold-dragging a *failed* goal moved a progress fill that was
+  hidden, so nothing was visible until release.
+
+---
+
 ## [1.7.4] — 2026-12-06
 
 Fixes a gesture-cancellation bug reported by a downstream app (BladeNCode / Point

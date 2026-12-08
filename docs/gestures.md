@@ -434,4 +434,44 @@ The pointer is captured when the gesture is confirmed — the hold timer firing,
 
 ---
 
+### `attachPointerGesture(element, handlers, options?)`
+
+The machine both layers above are built on, in [`core/pointer-gesture.js`](../core/pointer-gesture.js). **App code should not import this** — use the mixin or `Gestures.attach`, which exist to give it a component-shaped API. It is the right import only for a file under `modules/` that needs gestures and therefore cannot reach `modules/gestures/`; `toast`, `swipe-row` and `modal-dialog` all use it directly for that reason.
+
+**Parameters**
+- `element` {Element} — the element the gesture lives on
+- `handlers` {object} — any subset of the vocabulary in the table above
+- `options` {object} — optional:
+
+| Option | Default | What it does |
+|---|---|---|
+| `axis` | `'x'` | Which axis this gesture owns. The other is left to the browser, in both `touch-action` and the scroll claim. |
+| `threshold` | 18px (56px for a lone press) | Movement that classifies the gesture. Accepts a function, read at `pointerdown`, for when the answer depends on state that changes after attach. |
+| `claimImmediately` | `false` | Claim the axis from `pointerdown` instead of waiting for a direction. |
+| `beforeStart` | — | `(e) => boolean`. Return `false` to not track the sequence at all. |
+| `stopPropagation` | `false` | Stop `pointerdown` reaching an ancestor's gesture. |
+| `selectNone` | auto | Set `user-select: none`. Defaults to true with a press or hold-drag handler. |
+| `haptic` | `true` | Pulse on a confirmed hold. |
+| `longPressDelay` | 500ms | How long a hold must last. |
+
+**Returns** {Function} — `detach()`, which removes every listener and restores the `touch-action` and `user-select` it changed. It also carries `detach.cancel()`, which aborts an in-flight sequence while staying attached.
+
+**Example**
+```js
+import { attachPointerGesture } from '../../core/pointer-gesture.js';
+
+// A bottom sheet's drag handle: vertical, and nothing on it is tappable.
+const detach = attachPointerGesture(handle, {
+  onSwipeMove:   (e) => sheet.style.transform = `translateY(${Math.max(0, e.dy)}px)`,
+  onSwipe:       (e) => (e.dy > 120 ? close() : springBack()),
+  onSwipeCancel: () => springBack(),
+}, { axis: 'y', threshold: 0, claimImmediately: true });
+```
+
+**Notes on `threshold`** — the 18px default exists to protect taps: commit sooner and an ordinary tap with a little finger roll becomes a swipe. Lower it only on a surface with nothing tappable on it, where the wait is pure lag. A sheet handle wants `0` and feels glued at 18px; a handle that *also* holds tab dots wants ~6px, because then there are taps to protect again.
+
+Pass a **function** when the answer depends on state set after the element connects. `modal-dialog` learned this the hard way: `tabCount` is assigned after `connectedCallback`, so a once-only read saw `undefined`, fell through to `0`, and turned a dot tap with a few pixels of tremor into a sheet dismissal.
+
+---
+
 [← Building components](components.md) · [Docs](https://github.com/elforn/socle/blob/main/README.md#docs) · [Next: Testing →](testing.md)

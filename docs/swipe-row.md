@@ -59,7 +59,7 @@ row.addEventListener('row-commit', () => {
 });
 ```
 
-Neither mode imports `modules/toast/` or calls `withUndo()` itself. No module in this library imports another module (`library_tests/touch-action.test.js` enforces this) — the same reason `modal-dialog` reimplements its own swipe handling against `core/scroll-claim.js` rather than depending on `modules/gestures/`. Pairing either mode's result with a toast-and-undo flow is host code's job, shown below.
+Neither mode imports `modules/toast/` or calls `withUndo()` itself. No module in this library imports another module (`library_tests/touch-action.test.js` enforces this), which is why anything several modules need lives in `core/` instead — the gesture machine this row runs on is [`core/pointer-gesture.js`](gestures.md) for exactly that reason. Pairing either mode's result with a toast-and-undo flow is host code's job, shown below.
 
 ---
 
@@ -71,11 +71,14 @@ The `driven` attribute solves this by inverting control. A driven row installs *
 
 ```js
 class GoalItem extends Gestures(AppElement) {
-  onSwipeMove(e) { this._row.swipeMove(e.dx); }
-  onSwipe(e)     { this._row.swipeEnd(e.dx); }
-  onTap()        { this._row.close(); }
+  onSwipeMove(e)  { this._row.swipeMove(e.dx); }
+  onSwipe(e)      { this._row.swipeEnd(e.dx); }
+  onSwipeCancel() { this._row.swipeCancel(); }
+  onTap()         { this._row.close(); }
 }
 ```
+
+Wire all four. `onSwipeCancel` is easy to skip and only shows up on a real device: an interrupted drag never delivers a `pointerup`, so `onSwipe` never runs and the row stays stranded mid-transform.
 
 `swipeMove(dx)`/`swipeEnd(dx)` take the horizontal distance from the gesture's start — exactly what the gesture library already reports as `e.dx`. The row's own pointer handlers call these same two methods, so the reveal maths has one implementation with two entry points, not a parallel driven code path.
 
@@ -188,6 +191,10 @@ Boolean, set before connect. Suppresses all of the row's own input handling so a
 ### `swipeMove(dx)` / `swipeEnd(dx)`
 
 Drive the reveal from a host gesture. `dx` is the horizontal distance from the gesture's start. `swipeMove` returns the clamped offset actually applied. Called internally by the row's own handlers too, so behaviour is identical in both modes.
+
+### `swipeCancel()`
+
+Snaps the row back to whichever position it actually rested at before the gesture — open or closed. For a driven host to call from `onSwipeCancel`. The row's own handlers call it for you when not `driven`.
 
 ### `close({ animate })`
 

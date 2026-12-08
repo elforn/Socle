@@ -306,6 +306,12 @@ class GoalItem extends Gestures(AppElement) {
     this._row.swipeEnd(e.dx);
   }
 
+  // No pointerup arrives for an interrupted drag, so onSwipe never runs and the
+  // bar would stay stranded wherever the dead gesture left it.
+  onSwipeCancel() {
+    this._row.swipeCancel();
+  }
+
   // ── Private ───────────────────────────────────────────────────────────────
 
   _tap() {

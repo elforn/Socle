@@ -8,7 +8,7 @@ Do not start any work. Report only.
 ### Core health
 - [ ] `_lib/` present and `_lib/lib-version.json` readable — run `npx socle update` if stale
 - [ ] `index.html` present, `manifest.json` configured (name, icons, theme_color filled in)
-- [ ] `--color-accent` overridden for this app in `_lib/core/styles/tokens.css`
+- [ ] `--color-accent` overridden for this app — in `index.html`'s own `<style>` block, not by editing `_lib/core/styles/tokens.css`
 - [ ] `app/strings.js` is the first import in `app/main.js` (if i18n strings are in use)
 
 ### Routing
