@@ -203,4 +203,24 @@ describe('goal-item — hold drag', () => {
     expect(events).toHaveLength(1);
     expect(events[0].detail.percentage).toBe(50);
   });
+
+  // A failed goal hides its fill outright, so the drag used to be invisible
+  // until release swapped the goal back out of the failed state.
+  it('tracks the fill live while hold-dragging a failed goal', async () => {
+    const el = mount({ id: 'g1', title: 'Run', percentage: -1 });
+    el.shadowRoot.querySelector('.bar').getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 40 });
+
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 20, pointerId: 1, button: 0 }));
+    await vi.waitFor(() => expect(el.classList.contains('hold-active')).toBe(true), { timeout: 600 });
+    el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 100, clientY: 20, pointerId: 1 }));
+
+    // The width is tracking…
+    expect(el.shadowRoot.querySelector('.fill').style.width).toBe('50%');
+    // …and the rule that would otherwise hide it is lifted for the drag.
+    // happy-dom does not apply shadow-root CSS, so the rule is asserted as text.
+    expect(el.shadowRoot.innerHTML).toContain(':host(.failed.hold-active) .fill');
+    expect(el.classList.contains('failed')).toBe(true); // still failed until released
+
+    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 100, clientY: 20, pointerId: 1, button: 0 }));
+  });
 });

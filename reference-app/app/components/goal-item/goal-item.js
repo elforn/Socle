@@ -89,6 +89,14 @@ class GoalItem extends Gestures(AppElement) {
           display: none;
         }
 
+        /* A failed goal hides its fill — but hold-dragging one is the act of
+           giving it a percentage again, and the drag is unreadable if the only
+           feedback arrives after release. .hold-active lasts exactly as long as
+           the drag, so this reverts itself with no state to unwind. */
+        :host(.failed.hold-active) .fill {
+          display: block;
+        }
+
         .title {
           position: relative;
           z-index: 1;
