@@ -28,6 +28,7 @@ const MODULE_OPTIONS = [
   { label: 'Drag-to-reorder',      value: 'reorder',      description: 'Keyed list reorder controller' },
   { label: 'Filter state',         value: 'filter-state', description: 'localStorage-backed filter persistence' },
   { label: 'Notifications',        value: 'notifications', description: 'Opt-in digest notifications, foreground + background' },
+  { label: 'UI components',        value: 'ui',           description: 'Swipe-to-reveal row, with more on the way' },
   { label: 'P2P sync',             value: 'p2p', disabled: true, hint: 'coming in V2' },
 ];
 

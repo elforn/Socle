@@ -76,6 +76,29 @@ const EXEMPT = new Set([
   // app's goal lists have no search/filter bar. A feature decision (does a yearly
   // goals list need search?), not a mechanical wiring job.
   'filter-state.js:FilterState',
+
+  // swipe-row.js is new. The reference app's three deletable lists (capstone,
+  // milestone, wow) already have their own hand-rolled swipe-to-reveal built
+  // directly into goal-item.js (Gestures mixin, REVEAL_WIDTH, .action-btn) — and
+  // notably, none of their *:deleted dispatches has any undo. Swapping goal-item
+  // onto swipe-row and wiring withUndo() for all three is the right real fix, but
+  // goal-item also carries edit-mode and hold-drag progress-adjustment in the same
+  // gesture surface, so that swap is a deliberate refactor + UX fix of its own,
+  // not a mechanical wiring job alongside landing this component.
+  'swipe-row.js:<swipe-row>',
+  'swipe-row.js:SwipeRow',
+
+  // toggle-switch.js / check-box.js / radio-option.js are new (Part 2 of the
+  // modules/ui/ set). YourYear has no settings screen, form, or multi-option
+  // selection UI at all right now — there is nothing in the reference app
+  // these would plausibly replace, unlike swipe-row above. Revisit once a
+  // real settings/preferences surface exists.
+  'toggle-switch.js:<toggle-switch>',
+  'toggle-switch.js:ToggleSwitch',
+  'check-box.js:<check-box>',
+  'check-box.js:CheckBox',
+  'radio-option.js:<radio-option>',
+  'radio-option.js:RadioOption',
 ]);
 
 function walkJs(dir, results = []) {

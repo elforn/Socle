@@ -105,4 +105,4 @@ Returns `true` if any non-boolean field differs from its default. See [above](#i
 
 ---
 
-[← Modal dialog](modal-dialog.md) · [Docs home](../README.md#docs) · [Next: Notifications →](notifications.md)
+[← Form controls](form-controls.md) · [Docs home](../README.md#docs) · [Next: Notifications →](notifications.md)

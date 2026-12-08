@@ -181,12 +181,14 @@ No button uses a custom colour outside the token system.
 
 ## Swipe to Delete / Contextual Swipe
 
-Swipe left on a list row to reveal a destructive action (delete, remove).
-Reveal distance: 80px. Background: `--color-danger`. Icon: white trash/remove icon, centred in the revealed area.
+Built as `<swipe-row>` (`modules/ui/swipe-row.js`). Swipe left on a list row to reveal an action area. Reveal distance: the slotted action control's own natural width (64px default, e.g. an icon button). Background: `--color-danger`. Icon: white trash/remove icon, centred in the revealed area. The row slides smoothly; at the threshold the area is "armed" — a slight colour intensification signals this.
 
-The row slides left smoothly. At 80px the action is "armed" — a slight colour intensification signals this. Release past 80px triggers the action with a brief collapse animation. Release before 80px snaps back.
+Two completion modes, chosen via the `commit` attribute — **they are not interchangeable, pick by consequence:**
 
-Never auto-trigger destructive actions. Always require intentional completion of the swipe.
+- **`commit="tap"` (default) — destructive actions (delete, remove).** The swipe only ever opens or closes the reveal, no matter how far or fast — release never triggers anything by itself. The action only fires from an explicit second tap on the revealed button. This is what "never auto-trigger destructive actions" means in practice: completion requires an unambiguous, separate confirmation, not just finishing a drag.
+- **`commit="release"` — lighter, more easily reversible actions (archive, mark done).** Release past the threshold triggers the action immediately, with the collapse animation playing as part of the same gesture. Still intentional (it requires deliberately completing the drag, same as any swipe), just without the second tap — appropriate when the stakes don't call for it.
+
+Either way, pair the result with `withUndo()` (`modules/toast/undo.js`) — host code wires this, not the component.
 
 ---
 

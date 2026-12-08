@@ -56,6 +56,8 @@ npx serve dist --single
 - [App header](docs/app-header.md) — sticky header, update-banner integration, safe area
 - [Toast](docs/toast.md) — ephemeral feedback messages, actions, top-layer popover
 - [Modal dialog](docs/modal-dialog.md) — centered dialog / bottom sheet, swipe-to-dismiss, scroll containment, opt-in tabs/paging
+- [Swipe row](docs/swipe-row.md) — swipe-to-reveal list row, selection mode, pairs with toast's `withUndo()`
+- [Form controls](docs/form-controls.md) — toggle switch, checkbox, radio option — native inputs under the hood
 - [Filter state](docs/filter-state.md) — localStorage-backed filter persistence, isActive() indicator
 - [Notifications](docs/notifications.md) — opt-in digest notifications, dedup, periodic background sync, cold-launch routing
 - [Sharing code across apps](docs/shared-code.md) — the `socle/` specifier, multi-app layout, shared event vocabulary

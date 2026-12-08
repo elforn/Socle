@@ -208,4 +208,4 @@ dialog.fixedHeight = true; // sheet stays a stable height across all 4 tabs
 
 ---
 
-[← Toast](toast.md) · [Docs](https://github.com/elforn/socle/blob/main/README.md#docs) · [Next: Filter state →](filter-state.md)
+[← Toast](toast.md) · [Docs](https://github.com/elforn/socle/blob/main/README.md#docs) · [Next: Swipe row →](swipe-row.md)
