@@ -1,8 +1,6 @@
 import { AppElement } from '../../core/app-element.js';
-import { attachScrollClaim, dominantAxis } from '../../core/scroll-claim.js';
+import { attachPointerGesture } from '../../core/pointer-gesture.js';
 
-const TAP_THRESHOLD = 18; // matches modules/gestures/gestures.js's own constant
-const LONG_PRESS_DELAY = 500;
 const OPEN_RATIO = 0.5; // reveal/commit threshold — past half its own width
 // Mirrors --swipe-row-action-width's own default below; used only before the
 // slotted action has ever laid out, so getBoundingClientRect() still reads 0.
@@ -155,21 +153,17 @@ class SwipeRow extends AppElement {
     this.listen(this, 'focusout', this._onFocusOut);
 
     if (!this.driven) {
-      this.listen(this._content, 'pointerdown', this._onDown);
       this.listen(this._content, 'click', this._onClick);
       this.listen(this._content, 'keydown', this._onKeyDown);
       this.listen(this, 'click', this._onActionSlotClick);
-      // Permanent, not per-gesture — see core/scroll-claim.js.
-      this._removeScrollClaim = attachScrollClaim(this._content, () => this._claim === 'x');
+      this._detachGesture = this._attachOwnGesture();
       this._syncContentTabIndex();
     }
   }
 
   unsubscribe() {
-    clearTimeout(this._longPressTimer);
-    this._removeDragListeners();
-    this._removeScrollClaim?.();
-    this._removeScrollClaim = null;
+    this._detachGesture?.();
+    this._detachGesture = null;
   }
 
   attributeChangedCallback(name) {
@@ -231,6 +225,12 @@ class SwipeRow extends AppElement {
     if (x > -w * OPEN_RATIO) { this._closeReveal(); return; }
     if (this.commit === 'release') this._commit();
     else this._openReveal();
+  }
+
+  swipeCancel() {
+    this._content.classList.remove('dragging');
+    if (this._isOpen) this._openReveal({ animate: false });
+    else this._closeReveal({ animate: false });
   }
 
   close({ animate = true } = {}) { this._closeReveal({ animate }); }
@@ -329,75 +329,33 @@ class SwipeRow extends AppElement {
     }));
   }
 
-  _onDown = (e) => {
-    if (e.button !== 0 || this.selecting) return;
-    this._dragStartX = e.clientX;
-    this._dragStartY = e.clientY;
-    this._dragPhase = 'tracking';
-    this._claim = undefined;
-    this._content.addEventListener('pointermove', this._onMove);
-    this._content.addEventListener('pointerup', this._onUp);
-    this._content.addEventListener('pointercancel', this._onCancel);
-    this._longPressTimer = setTimeout(() => {
-      if (this._dragPhase !== 'tracking') return;
-      this._dragPhase = 'cancelled';
-      this._removeDragListeners();
-      this._suppressClick = true;
-      navigator.vibrate?.(12);
-      this.dispatchEvent(new CustomEvent('row-longpress', { bubbles: true, composed: true }));
-    }, LONG_PRESS_DELAY);
-  };
-
-  _onMove = (e) => {
-    const dx = e.clientX - this._dragStartX;
-    const dy = e.clientY - this._dragStartY;
-    if (this._claim === undefined) this._claim = dominantAxis(dx, dy);
-    if (this._dragPhase === 'cancelled') return;
-
-    if (this._dragPhase === 'tracking') {
-      if (Math.sqrt(dx * dx + dy * dy) <= TAP_THRESHOLD) return;
-      clearTimeout(this._longPressTimer);
-      if (Math.abs(dy) >= Math.abs(dx)) {
-        this._dragPhase = 'cancelled';
-        this._claim = null; // release — see core/scroll-claim.js
-        this._removeDragListeners();
-        return;
-      }
-      this._dragPhase = 'swipe';
-      this._content.setPointerCapture(e.pointerId);
-    }
-
-    this.swipeMove(dx);
-  };
-
-  _onUp = (e) => {
-    clearTimeout(this._longPressTimer);
-    this._removeDragListeners();
-    if (this._dragPhase !== 'swipe') { this._dragPhase = 'idle'; return; }
-    e.preventDefault(); // suppress the synthetic click after a real drag
-    this._suppressClick = true;
-    this.swipeEnd(e.clientX - this._dragStartX);
-    this._dragPhase = 'idle';
-  };
-
-  _onCancel = () => {
-    clearTimeout(this._longPressTimer);
-    this._removeDragListeners();
-    if (this._dragPhase === 'swipe') {
-      // An interrupted drag must snap back to wherever it actually rested
-      // before the gesture started, not wherever the cancelled drag left the
-      // transform mid-flight.
-      this._content.classList.remove('dragging');
-      if (this._isOpen) this._openReveal({ animate: false });
-      else this._closeReveal({ animate: false });
-    }
-    this._dragPhase = 'idle';
-  };
-
-  _removeDragListeners() {
-    this._content.removeEventListener('pointermove', this._onMove);
-    this._content.removeEventListener('pointerup', this._onUp);
-    this._content.removeEventListener('pointercancel', this._onCancel);
+  // The row's own input mode. The machine that decides tap vs. press vs. swipe
+  // is core/pointer-gesture.js — the same one modules/gestures/ exposes to
+  // components — so the row does not carry a private copy of it.
+  _attachOwnGesture() {
+    return attachPointerGesture(this._content, {
+      onTap: () => {
+        if (this.selecting) { this._toggleSelected(); return; }
+        if (this._isOpen) this._closeReveal();
+      },
+      onLongPress: () => {
+        if (this.selecting) return;
+        // A press and a real drag both still end in one synthetic click, which
+        // the row's own click listener (kept for keyboard and AT activation)
+        // would otherwise read as a fresh tap. Swallow exactly one.
+        this._suppressClick = true;
+        this.dispatchEvent(new CustomEvent('row-longpress', { bubbles: true, composed: true }));
+      },
+      onSwipeMove: (e) => { if (!this.selecting) this.swipeMove(e.dx); },
+      onSwipe: (e) => {
+        if (this.selecting) return;
+        this._suppressClick = true;
+        this.swipeEnd(e.dx);
+      },
+      // Interrupted mid-drag: snap back to whichever position the row actually
+      // rested at before the gesture, not wherever the dead drag left it.
+      onSwipeCancel: () => this.swipeCancel(),
+    }, { axis: 'x' });
   }
 }
 

@@ -173,14 +173,29 @@ describe('generated templates never hard-code touch-action: none', () => {
 });
 
 describe('horizontal gestures concede the vertical axis', () => {
-  it('the gesture module picks pan-y pinch-zoom for swipe in both the mixin and attach', () => {
-    const src = readFileSync(join(root, 'modules/gestures/gestures.js'), 'utf8');
-    const branches = src.match(/touchAction\s*=\s*hasSwipe\s*\?\s*'pan-y pinch-zoom'/g) || [];
-    expect(branches.length, 'both the mixin and Gestures.attach must branch on hasSwipe').toBe(2);
+  // This used to assert the branch appeared TWICE in modules/gestures/, because
+  // the mixin and Gestures.attach each carried their own copy of the machine
+  // and the pair had to be kept in sync by hand. The machine now lives in
+  // core/pointer-gesture.js, so the right assertion is the opposite one: there
+  // is a single decision, and no module has grown a private copy of it.
+  it('the one gesture machine concedes the axis it does not own', () => {
+    const src = readFileSync(join(root, 'core/pointer-gesture.js'), 'utf8');
+    expect(src).toMatch(/touchAction\s*=\s*hasSwipe/);
+    expect(src).toContain("'pan-y pinch-zoom'");
+    expect(src).toContain("'pan-x pinch-zoom'");
   });
 
-  it('keeps the claim primitive in core/, so no module depends on another module', () => {
+  it('no module sets touch-action for a gesture itself — core decides', () => {
+    for (const { rel, src } of parsed) {
+      if (!rel.startsWith('modules/')) continue;
+      const own = src.match(/style\.touchAction\s*=/g) || [];
+      expect(own, `${rel} sets touch-action itself instead of letting core/pointer-gesture.js decide`).toEqual([]);
+    }
+  });
+
+  it('keeps the shared primitives in core/, so no module depends on another module', () => {
     expect(readFileSync(join(root, 'core/scroll-claim.js'), 'utf8')).toContain('export const attachScrollClaim');
+    expect(readFileSync(join(root, 'core/pointer-gesture.js'), 'utf8')).toContain('export function attachPointerGesture');
 
     for (const { rel, src } of parsed) {
       if (!rel.startsWith('modules/')) continue;

@@ -4,6 +4,8 @@ The gesture library provides touch-optimised interactions for Web Components usi
 
 Gestures are added to a component via a class mixin. There is no separate setup — you override the handlers you need and the mixin handles everything else.
 
+> **Where the machine lives.** `modules/gestures/` is the component-facing API, but the disambiguation itself — tap vs. press vs. swipe vs. hold-drag, the axis claim, the deferred pointer capture — is [`core/pointer-gesture.js`](../core/pointer-gesture.js). It sits in `core/` because several modules need it and [no module may import another module](shared-code.md); both layers below are thin adapters over it. App code should not need to touch it directly: use the mixin or `Gestures.attach`. It is the right import only for a *module* that needs gestures and therefore cannot reach `modules/gestures/` — which is how `toast` and `swipe-row` use it.
+
 ## Contents
 
 - [Quick start](#quick-start)
@@ -152,6 +154,19 @@ onSwipe(e) {
 
 You can define `onSwipeMove` without `onSwipe` or vice versa. Typically you need both — `onSwipeMove` for visual tracking and `onSwipe` for the commit decision.
 
+If `onSwipeMove` moved something, define `onSwipeCancel` as well:
+
+```js
+onSwipeCancel() {
+  // The pointer sequence was interrupted — the OS took over, the element was
+  // scrolled out from under the finger, a call came in. There is no pointerup,
+  // so onSwipe never fires. Put the content back where it rested.
+  this._cardInner.style.transform = '';
+}
+```
+
+Without it, an interrupted drag leaves whatever `onSwipeMove` was animating stranded mid-transform. It is easy to miss because it never happens in a unit test and rarely on a desktop mouse.
+
 ### Hold-drag
 
 A two-phase gesture: the user holds for 500ms to commit, then drags freely. Commonly used for scrubbing a value (completion bar) or initiating a drag-to-reorder.
@@ -185,9 +200,9 @@ onHoldDragEnd(e) {
 
 `touch-action` stays permissive (`manipulation`) so the page can still be scrolled by a finger that lands on the element *before* the 500ms hold completes. Once the hold fires, the gesture claims the touch sequence (see **Axis ownership** below) so the browser cannot pan underneath the drag.
 
-**Note on haptics:** the library calls `navigator.vibrate?.(40)` automatically on hold-drag activation. Do not call it from app code — it will double-fire.
+**Note on haptics:** the library calls `navigator.vibrate?.(40)` automatically on any confirmed hold — both hold-drag activation and `onLongPress`. Do not call it from app code; it will double-fire, and a second duration competing with this one reads as a different gesture.
 
-**Haptics are not feedback.** `navigator.vibrate` only does anything in Chromium on Android. Firefox has been a silent no-op since v79 and removed the API outright in v129, and it has never existed on iOS. Roughly half of Socle's primary browsers get nothing. Hold-drag activation must therefore always carry a *visible* state change as well — `goal-item` adds a `.hold-active` class, and the scaffolded demo page does the same. Never let the pulse be the only signal that a gesture engaged.
+**Haptics are not feedback.** `navigator.vibrate` only does anything in Chromium on Android. Firefox has been a silent no-op since v79 and removed the API outright in v129, and it has never existed on iOS. Roughly half of Socle's primary browsers get nothing. A confirmed hold must therefore always carry a *visible* state change as well — `goal-item` adds a `.hold-active` class, and the scaffolded demo page does the same. Never let the pulse be the only signal that a gesture engaged.
 
 ## Gesture event object
 
@@ -258,8 +273,9 @@ and no scroll means no fling.
 **Pointer events cannot do this.** They are passive with respect to scrolling, so
 `preventDefault()` on `pointermove` has no effect. Only a non-passive `touchmove` listener
 can, which is what [`core/scroll-claim.js`](../core/scroll-claim.js) provides — one
-primitive, used by the gesture mixin, `Gestures.attach`, `modal-dialog` and `toast`. It
-lives in `core/` rather than here so that no module depends on another module.
+primitive, reached through [`core/pointer-gesture.js`](../core/pointer-gesture.js) by the
+gesture mixin, `Gestures.attach`, `toast` and `swipe-row`, and directly by `modal-dialog`.
+Both live in `core/` rather than here so that no module depends on another module.
 
 Two details of it are load-bearing and were both established on-device:
 
@@ -367,6 +383,7 @@ Detects defined handlers at `connectedCallback`. Wires pointer events only for t
 | `onLongPress(e)` | 500ms stationary contact within 18px (56px if no `onSwipe`/`onHoldDragStart` defined); only fires if `onHoldDragStart` not defined |
 | `onSwipeMove(e)` | Each pointermove after horizontal movement exceeds 18px |
 | `onSwipe(e)` | Pointerup after a horizontal swipe |
+| `onSwipeCancel(e)` | Pointercancel during a swipe — no `onSwipe` follows; restore whatever `onSwipeMove` moved |
 | `onHoldDragStart(e)` | After 500ms stationary contact — begins hold-drag phase |
 | `onHoldDrag(e)` | Each pointermove after hold committed |
 | `onHoldDragEnd(e)` | Pointerup or pointercancel after hold committed |
@@ -383,7 +400,7 @@ Static method. Attaches gesture listeners to a child element that is not its own
 - `handlers` {object} — object with any of the handler methods as keys:
   - `onTap(e)`, `onLongPress(e)`
   - `onHoldDragStart(e)`, `onHoldDrag(e)`, `onHoldDragEnd(e)`, `onHoldDragKey(direction)`
-  - `onSwipeMove(e)`, `onSwipe(e)`
+  - `onSwipeMove(e)`, `onSwipe(e)`, `onSwipeCancel(e)`
 
   Any other key logs a warning — it would otherwise be a control that reads as live and never fires.
 
