@@ -57,6 +57,21 @@ const HAPTIC_MS = 40;
  *   true when a press or hold-drag handler is present
  * @param {boolean} [options.haptic=true] vibrate on hold-drag activation
  * @param {number}  [options.longPressDelay=LONG_PRESS_DELAY]
+ * @param {number}  [options.threshold=TAP_THRESHOLD]  movement that classifies
+ *   the gesture. The 18px default is there to protect taps: commit sooner and
+ *   an ordinary tap with a little finger roll becomes a swipe. Lower it only
+ *   on a surface with nothing tappable on it, where the wait is pure lag —
+ *   a sheet's drag handle wants ~0, and feels glued for 18px otherwise.
+ * @param {boolean} [options.claimImmediately=false]  claim the axis from
+ *   pointerdown instead of waiting for movement to resolve a direction. For a
+ *   surface that owns its axis outright and has no diagonal ambiguity to
+ *   resolve — a sheet's drag handle is vertical and nothing else. Waiting there
+ *   means a hard flick can start a fling before the first move is classified.
+ * @param {(e: PointerEvent) => boolean} [options.beforeStart]  return false to
+ *   not track this sequence at all. For a surface that owns a gesture but must
+ *   leave some of its own children alone — an interactive control, a nested
+ *   horizontal scroller. Runs before any state exists, which is the only point
+ *   at which declining is free.
  * @returns {() => void} detach
  */
 export function attachPointerGesture(element, handlers = {}, {
@@ -65,6 +80,9 @@ export function attachPointerGesture(element, handlers = {}, {
   selectNone,
   haptic = true,
   longPressDelay = LONG_PRESS_DELAY,
+  threshold = TAP_THRESHOLD,
+  claimImmediately = false,
+  beforeStart,
 } = {}) {
   const has = name => typeof handlers[name] === 'function';
 
@@ -116,8 +134,16 @@ export function attachPointerGesture(element, handlers = {}, {
   const makeStaticEvent = (gesture, type, endX, endY) =>
     makeEvent(gesture, type, endX, endY, endX - gesture.startX, endY - gesture.startY, { direction: null });
 
+  // Reported along the axis the gesture owns; the off-axis delta is zeroed
+  // because the gesture only ever committed to one axis, so movement on the
+  // other is noise the consumer must not act on.
+  const swipeMoveEvent = (gesture, e, dx, dy) => (axis === 'x'
+    ? makeEvent(gesture, 'swipemove', e.clientX, gesture.startY, dx, 0)
+    : makeEvent(gesture, 'swipemove', gesture.startX, e.clientY, 0, dy));
+
   const onDown = (e) => {
     if (e.button !== 0) return;
+    if (beforeStart && beforeStart(e) === false) return;
     if (stopPropagation) e.stopPropagation();
     // Deliberately no setPointerCapture here: capturing on pointerdown
     // redirects click to the captured element and breaks clicks on
@@ -127,7 +153,8 @@ export function attachPointerGesture(element, handlers = {}, {
       startTime: Date.now(),
       pointerId: e.pointerId,
       phase: 'tracking', // 'tracking' | 'swipe' | 'holdDrag' | 'cancelled'
-      claim: undefined,  // undefined = undecided, true = ours, false = conceded
+      // undefined = undecided, true = ours, false = conceded
+      claim: claimImmediately ? true : undefined,
       originalEvent: e,
     };
     element.addEventListener('pointermove', onMove);
@@ -173,13 +200,15 @@ export function attachPointerGesture(element, handlers = {}, {
       return;
     }
     if (g.phase === 'swipe') {
-      call('onSwipeMove', makeEvent(g, 'swipemove', e.clientX, g.startY, dx, 0));
+      call('onSwipeMove', swipeMoveEvent(g, e, dx, dy));
       return;
     }
     if (g.phase !== 'tracking') return;
 
-    const threshold = (hasSwipe || hasHoldDrag) ? TAP_THRESHOLD : LONG_PRESS_MOVE_THRESHOLD;
-    if (Math.sqrt(dx * dx + dy * dy) <= threshold) return;
+    // A press with nothing competing gets the looser bound, unless the caller
+    // named a threshold of its own.
+    const limit = (hasSwipe || hasHoldDrag) ? threshold : LONG_PRESS_MOVE_THRESHOLD;
+    if (Math.sqrt(dx * dx + dy * dy) <= limit) return;
     clearTimeout(holdTimer);
 
     const ownAxisMoved = axis === 'x' ? Math.abs(dx) > Math.abs(dy) : Math.abs(dy) > Math.abs(dx);
@@ -188,7 +217,7 @@ export function attachPointerGesture(element, handlers = {}, {
       if (!ownAxisMoved) { concede(); return; }
       element.setPointerCapture(e.pointerId);
       g.phase = 'swipe';
-      call('onSwipeMove', makeEvent(g, 'swipemove', e.clientX, g.startY, dx, 0));
+      call('onSwipeMove', swipeMoveEvent(g, e, dx, dy));
       return;
     }
     if (hasHoldDrag) {
@@ -232,9 +261,6 @@ export function attachPointerGesture(element, handlers = {}, {
       const dx = e.clientX - ended.startX;
       const dy = e.clientY - ended.startY;
       const duration = Date.now() - ended.startTime;
-      // Reported along the axis the gesture owns. The off-axis delta is zeroed
-      // rather than passed through: the gesture only ever committed to one
-      // axis, so movement on the other is noise the consumer must not act on.
       const own = axis === 'x' ? dx : dy;
       call('onSwipe', {
         type: 'swipe',
@@ -283,11 +309,23 @@ export function attachPointerGesture(element, handlers = {}, {
     ? attachScrollClaim(element, () => g?.claim === true)
     : null;
 
-  return () => {
+  const detach = () => {
     clearTimeout(holdTimer);
     removeInflight();
     removeScrollClaim?.();
     element.removeEventListener('pointerdown', onDown);
     g = null;
   };
+
+  // Abort an in-flight sequence while staying attached for the next one. The
+  // owner sometimes knows the gesture is over before the pointer does — a sheet
+  // closed by Escape mid-drag still has a finger down on its handle, and the
+  // pointerup that eventually arrives must not be acted on.
+  detach.cancel = () => {
+    clearTimeout(holdTimer);
+    removeInflight();
+    g = null;
+  };
+
+  return detach;
 }

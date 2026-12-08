@@ -334,10 +334,14 @@ describe('modal-dialog — accessibility attributes', () => {
 describe('modal-dialog — swipe-down-to-dismiss', () => {
   function drag(el, { from = 0, to, downAt, upAt } = {}) {
     const handle = el.shadowRoot.querySelector('.handle');
-    // _handleDown reads Date.now() once (startTime), _handleUp reads it once (elapsed).
-    if (downAt !== undefined) vi.spyOn(Date, 'now').mockReturnValueOnce(downAt).mockReturnValueOnce(upAt);
+    // A controllable clock rather than a fixed number of mocked Date.now()
+    // calls: how many times the implementation reads the clock is its own
+    // business, and counting them coupled this helper to one version of it.
+    let clock = downAt;
+    if (downAt !== undefined) vi.spyOn(Date, 'now').mockImplementation(() => clock);
     handle.dispatchEvent(pointer('pointerdown', from));
     handle.dispatchEvent(pointer('pointermove', to));
+    if (upAt !== undefined) clock = upAt;
     handle.dispatchEvent(pointer('pointerup', to));
     return handle;
   }
@@ -959,9 +963,12 @@ describe('modal-dialog — tabs: swipe on the body', () => {
     const onChange = vi.fn();
     el.addEventListener('modal-tab-change', onChange);
 
-    vi.spyOn(Date, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(2000); // slow drag
+    // Controllable clock, not a counted number of Date.now() reads — see drag().
+    let clock = 1000;
+    vi.spyOn(Date, 'now').mockImplementation(() => clock);
     body.dispatchEvent(pointerXY('pointerdown', 200, 100));
     body.dispatchEvent(pointerXY('pointermove', 190, 100)); // dx = -10, well under 20% of 300
+    clock = 2000;                                           // slow drag
     body.dispatchEvent(pointerXY('pointerup', 190, 100));
 
     expect(el.activeTab).toBe(0);
@@ -972,9 +979,11 @@ describe('modal-dialog — tabs: swipe on the body', () => {
     const el = mountWithTabs(3);
     const body = el.shadowRoot.querySelector('.body');
 
-    vi.spyOn(Date, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(1050); // 50ms
+    let clock = 1000;
+    vi.spyOn(Date, 'now').mockImplementation(() => clock);
     body.dispatchEvent(pointerXY('pointerdown', 200, 100));
-    body.dispatchEvent(pointerXY('pointermove', 160, 100)); // dx = -40 in 50ms = 0.8 px/ms > 0.5
+    body.dispatchEvent(pointerXY('pointermove', 160, 100)); // dx = -40
+    clock = 1050;                                           // in 50ms = 0.8 px/ms > 0.5
     body.dispatchEvent(pointerXY('pointerup', 160, 100));
 
     expect(el.activeTab).toBe(1);
