@@ -266,7 +266,11 @@ class ModalDialog extends AppElement {
       onSwipeCancel: () => this._clearDragStyles(),
     }, {
       axis: 'y',
-      threshold: this._tabCount > 1 ? CLAIM_THRESHOLD : 0,
+      // Read per gesture, not here: apps set tabCount *after* the element is
+      // connected (see docs), so at attach time it is still undefined and a
+      // once-only read would leave every tabbed dialog at 0 — committing a
+      // dismiss-drag on a dot tap with a few px of jitter.
+      threshold: () => (this._tabCount > 1 ? CLAIM_THRESHOLD : 0),
       // The handle is vertical and nothing else, so there is nothing to find
       // out: claim from pointerdown rather than letting a hard flick start a
       // fling while the first move is still being classified.
@@ -278,8 +282,26 @@ class ModalDialog extends AppElement {
     this._onTabsKeydown = this._handleTabsKeydown.bind(this);
     this._handleTabs.addEventListener('keydown', this._onTabsKeydown);
 
-    // Same reasoning on the threshold, plus a beforeStart that declines the
-    // sequence outright for children this surface must not speak for.
+    // Attached only while tabs exist — see _syncBodyDrag.
+    this._syncBodyDrag();
+  }
+
+  // The body's gesture is attached and detached with tabCount rather than
+  // living for the element's whole life. Attaching sets an inline touch-action
+  // that concedes pan-x, and that must not apply to a dialog with no tab swipe:
+  // touch-action intersects down the whole ancestor chain, so it would stop a
+  // consumer's own wide table or chart from panning horizontally inside a plain
+  // dialog. The .body.has-tabs CSS rule is conditional for exactly this reason.
+  _syncBodyDrag() {
+    const wantsDrag = this._tabCount > 1;
+    if (wantsDrag === !!this._detachBodyDrag) return;
+
+    if (!wantsDrag) {
+      this._detachBodyDrag(); // restores the body's touch-action for us
+      this._detachBodyDrag = null;
+      return;
+    }
+
     this._detachBodyDrag = attachPointerGesture(this._body, {
       onSwipeMove: (e) => this._bodyDragMove(e.dx),
       onSwipe: (e) => this._bodyDragEnd(e.dx, e.velocity),
@@ -287,7 +309,6 @@ class ModalDialog extends AppElement {
     }, {
       axis: 'x',
       threshold: CLAIM_THRESHOLD,
-      selectNone: false,
       beforeStart: (e) => this._bodyAcceptsDrag(e),
     });
   }
@@ -389,6 +410,7 @@ class ModalDialog extends AppElement {
     this._tabCount = count;
     this._activeTab = Math.min(this._activeTab, Math.max(0, count - 1));
     this._renderTabSegments();
+    if (this._body) this._syncBodyDrag();
   }
 
   get activeTab() { return this._activeTab ?? 0; }

@@ -57,11 +57,14 @@ const HAPTIC_MS = 40;
  *   true when a press or hold-drag handler is present
  * @param {boolean} [options.haptic=true] vibrate on hold-drag activation
  * @param {number}  [options.longPressDelay=LONG_PRESS_DELAY]
- * @param {number}  [options.threshold=TAP_THRESHOLD]  movement that classifies
- *   the gesture. The 18px default is there to protect taps: commit sooner and
- *   an ordinary tap with a little finger roll becomes a swipe. Lower it only
- *   on a surface with nothing tappable on it, where the wait is pure lag —
- *   a sheet's drag handle wants ~0, and feels glued for 18px otherwise.
+ * @param {number|(() => number)} [options.threshold]  movement that classifies
+ *   the gesture. Defaults to TAP_THRESHOLD (18px) with a swipe or hold-drag,
+ *   LONG_PRESS_MOVE_THRESHOLD otherwise. The 18px default is there to protect
+ *   taps: commit sooner and an ordinary tap with a little finger roll becomes a
+ *   swipe. Lower it only on a surface with nothing tappable on it, where the
+ *   wait is pure lag — a sheet's drag handle wants ~0, and feels glued for 18px
+ *   otherwise. Pass a function when the answer depends on state that changes
+ *   after attach; it is read at pointerdown, not here.
  * @param {boolean} [options.claimImmediately=false]  claim the axis from
  *   pointerdown instead of waiting for movement to resolve a direction. For a
  *   surface that owns its axis outright and has no diagonal ambiguity to
@@ -80,7 +83,7 @@ export function attachPointerGesture(element, handlers = {}, {
   selectNone,
   haptic = true,
   longPressDelay = LONG_PRESS_DELAY,
-  threshold = TAP_THRESHOLD,
+  threshold,
   claimImmediately = false,
   beforeStart,
 } = {}) {
@@ -107,10 +110,19 @@ export function attachPointerGesture(element, handlers = {}, {
   // on its own thread. A hold-drag stays 'manipulation': nothing should happen
   // until the hold completes, so the page must still scroll freely during the
   // wait, and the gesture claims the sequence on activation instead.
+  const priorTouchAction = element.style.touchAction;
+  const priorUserSelect = element.style.userSelect;
   element.style.touchAction = hasSwipe
     ? (axis === 'x' ? 'pan-y pinch-zoom' : 'pan-x pinch-zoom')
     : 'manipulation';
   if (selectNone ?? (hasPress || hasHoldDrag)) element.style.userSelect = 'none';
+
+  const defaultThreshold = () =>
+    (hasSwipe || hasHoldDrag) ? TAP_THRESHOLD : LONG_PRESS_MOVE_THRESHOLD;
+  const resolveThreshold = () => {
+    const named = typeof threshold === 'function' ? threshold() : threshold;
+    return named ?? defaultThreshold();
+  };
 
   const removeInflight = () => {
     element.removeEventListener('pointermove', onMove);
@@ -155,6 +167,10 @@ export function attachPointerGesture(element, handlers = {}, {
       phase: 'tracking', // 'tracking' | 'swipe' | 'holdDrag' | 'cancelled'
       // undefined = undecided, true = ours, false = conceded
       claim: claimImmediately ? true : undefined,
+      // Resolved per sequence, not per attach: a consumer's threshold can
+      // depend on state that changes after it attached. A press with nothing
+      // competing gets the looser bound unless a threshold was named.
+      limit: resolveThreshold(),
       originalEvent: e,
     };
     element.addEventListener('pointermove', onMove);
@@ -205,10 +221,7 @@ export function attachPointerGesture(element, handlers = {}, {
     }
     if (g.phase !== 'tracking') return;
 
-    // A press with nothing competing gets the looser bound, unless the caller
-    // named a threshold of its own.
-    const limit = (hasSwipe || hasHoldDrag) ? threshold : LONG_PRESS_MOVE_THRESHOLD;
-    if (Math.sqrt(dx * dx + dy * dy) <= limit) return;
+    if (Math.sqrt(dx * dx + dy * dy) <= g.limit) return;
     clearTimeout(holdTimer);
 
     const ownAxisMoved = axis === 'x' ? Math.abs(dx) > Math.abs(dy) : Math.abs(dy) > Math.abs(dx);
@@ -314,6 +327,13 @@ export function attachPointerGesture(element, handlers = {}, {
     removeInflight();
     removeScrollClaim?.();
     element.removeEventListener('pointerdown', onDown);
+    // Restore what attaching changed. A consumer that attaches and detaches
+    // with its own state — modal-dialog's body only owns the horizontal axis
+    // while it has tabs — would otherwise leave an axis conceded for a gesture
+    // that is no longer there, and touch-action intersects down the whole
+    // ancestor chain.
+    element.style.touchAction = priorTouchAction;
+    element.style.userSelect = priorUserSelect;
     g = null;
   };
 

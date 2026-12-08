@@ -556,6 +556,23 @@ describe('modal-dialog — tabs: swipe and tap on the handle', () => {
     expect(captured).toEqual([3]);                         // captured once it is a real drag
   });
 
+  // The pre-existing capture test moves 10px, which clears any threshold. This
+  // one moves less than the 6px dot-tap guard — the case that broke when the
+  // threshold was read once at attach, before an app had set tabCount.
+  it('a dot tap with a few px of jitter does not become a dismiss drag', () => {
+    const el = mountWithTabs(3);
+    const handle = el.shadowRoot.querySelector('.handle');
+    const dialog = el.shadowRoot.querySelector('dialog');
+    const captured = [];
+    handle.setPointerCapture = (id) => captured.push(id);
+
+    handle.dispatchEvent(handlePointer('pointerdown', 200, 20));
+    handle.dispatchEvent(handlePointer('pointermove', 201, 23)); // ~3px of tremor
+    expect(captured).toEqual([]);              // never captured, so the dot's click survives
+    expect(dialog.style.transform).toBe('');   // and the sheet never moved
+    handle.dispatchEvent(handlePointer('pointerup', 201, 23));
+  });
+
   it('a vertical drag starting directly on a dot still dismisses (dot no longer swallows the drag)', () => {
     const el = mountWithTabs(3);
     const dot = el.shadowRoot.querySelectorAll('.tab-seg')[0];
@@ -851,6 +868,34 @@ describe('modal-dialog — tabs: keyboard paging', () => {
     segs = el.shadowRoot.querySelectorAll('.tab-seg');
     expect(segs[0].tabIndex).toBe(-1);
     expect(segs[1].tabIndex).toBe(0);
+  });
+});
+
+describe('modal-dialog — a dialog with no tabs leaves the horizontal axis alone', () => {
+  it('does not set an inline touch-action on the body', () => {
+    const el = mount();
+    // touch-action intersects down the ancestor chain, so conceding pan-x here
+    // would stop a consumer's own wide content from panning inside a plain dialog.
+    expect(el.shadowRoot.querySelector('.body').style.touchAction).toBe('');
+  });
+
+  it('takes the axis when tabs appear and gives it back when they go', () => {
+    const el = mount();
+    const body = el.shadowRoot.querySelector('.body');
+    el.tabCount = 3;
+    expect(body.style.touchAction).toBe('pan-y pinch-zoom');
+    el.tabCount = 0;
+    expect(body.style.touchAction).toBe('');
+  });
+
+  it('ignores a horizontal drag on the body entirely', () => {
+    const el = mount();
+    const body = el.shadowRoot.querySelector('.body');
+    body.dispatchEvent(pointerXY('pointerdown', 200, 100));
+    body.dispatchEvent(pointerXY('pointermove', 150, 100));
+    body.dispatchEvent(pointerXY('pointerup', 150, 100));
+    expect(body.style.transform).toBe('');
+    expect(el.activeTab).toBe(0);
   });
 });
 
