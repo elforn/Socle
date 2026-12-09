@@ -80,6 +80,13 @@ looks on update — see **Changed** before upgrading.
 - A `touch-action` set by a gesture is restored when the gesture detaches, so a
   consumer that attaches and detaches on its own state cannot leave an axis
   conceded for a gesture that is no longer there.
+- `core/test-setup.js` printed Node's `ExperimentalWarning: localStorage is not
+  available` once per worker process on every test run, on Node 22+. Reading the
+  global at all — even `typeof localStorage` — invokes a lazy getter that emits
+  it. The fake is now assigned unconditionally, which goes through the setter
+  and is silent. Reported by a downstream app. Note `'localStorage' in
+  globalThis` is **not** the fix: it reports true for a global that throws on
+  first use, so the fake would be skipped exactly when it is needed.
 - `<swipe-row>`'s selected-row background was translucent (`--color-accent-subtle`)
   and sat directly over the solid reveal colour, so a selected row bled red
   through and read muddy. Now uses the opaque `--color-accent-light`.
