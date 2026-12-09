@@ -80,6 +80,9 @@ looks on update — see **Changed** before upgrading.
 - A `touch-action` set by a gesture is restored when the gesture detaches, so a
   consumer that attaches and detaches on its own state cannot leave an axis
   conceded for a gesture that is no longer there.
+- `<swipe-row>`'s selected-row background was translucent (`--color-accent-subtle`)
+  and sat directly over the solid reveal colour, so a selected row bled red
+  through and read muddy. Now uses the opaque `--color-accent-light`.
 - Reference app: deleting a goal by swipe had no undo at all, while deleting the
   same goal from its dialog did. All three lists now offer undo, and restore the
   goal's progress rather than bringing it back at 0%.

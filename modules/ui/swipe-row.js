@@ -123,8 +123,13 @@ class SwipeRow extends AppElement {
         }
         :host([selecting]) .check { display: block; }
         :host([selecting]) .content { cursor: pointer; }
+        /* Opaque on purpose. .content sits directly over .reveal, which is a
+           solid colour, so a translucent tint here lets that colour show
+           through and a selected row reads muddy red instead of accent.
+           --color-accent-light is the opaque tinted-surface token;
+           --color-accent-subtle is rgba and would bleed. */
         :host([selected]) .content {
-          background: var(--color-accent-subtle);
+          background: var(--color-accent-light);
           box-shadow: inset 0 0 0 1.5px var(--color-accent);
         }
 

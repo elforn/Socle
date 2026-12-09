@@ -340,6 +340,16 @@ describe('swipe-row', () => {
     expect(content.style.getPropertyValue('--swipe-x')).toBe('-80px');
   });
 
+  // .content covers .reveal, which is a solid colour, so a translucent
+  // selected-row background bleeds that colour through.
+  it('uses an opaque background for a selected row, not a translucent tint', () => {
+    const css = mount().template();
+    const rule = css.slice(css.indexOf(':host([selected]) .content'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('var(--color-accent-light)');
+    expect(body).not.toContain('--color-accent-subtle'); // rgba — would bleed
+  });
+
   it('the reveal background is overridable, not locked to danger', () => {
     const el = mount();
     expect(el.template()).toContain('var(--swipe-row-reveal-bg, var(--color-danger))');
