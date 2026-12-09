@@ -222,7 +222,9 @@ All handlers receive a normalised event object. Not all fields are meaningful fo
 }
 ```
 
-`direction` and `velocity` are `null` for tap, long press, and hold-drag. `velocity` is populated only for the final `onSwipe` event.
+`direction` is named along the axis the gesture owns — `'left'`/`'right'` for a horizontal gesture, `'up'`/`'down'` for a vertical one — and is `null` for tap and long press, which are points rather than vectors, and whenever the owned axis has not moved. The off-axis delta is reported as `0` for swipes: the gesture committed to one axis, so movement on the other is noise you must not act on.
+
+`velocity` is `null` everywhere except the final `onSwipe`, where it is unsigned px/ms along the owned axis — check `dx`/`dy` or `direction` for which way.
 
 ## Gesture coordination
 

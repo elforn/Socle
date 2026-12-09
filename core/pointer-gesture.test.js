@@ -74,12 +74,88 @@ describe('attachPointerGesture — axis ownership', () => {
     expect(onSwipe.mock.calls[0][0].velocity).not.toBeNaN();
   });
 
+  // direction used to be read off dx for every handler, so a vertical gesture
+  // reported null for the direction it meant — and 'left'/'right' for sideways
+  // drift it had already decided not to act on.
+  it('names the direction along the axis it owns, in every handler', () => {
+    const moves = [];
+    const ends = [];
+    detach = attachPointerGesture(el, {
+      onSwipeMove: e => moves.push(e.direction),
+      onSwipe: e => ends.push(e.direction),
+    }, { axis: 'y' });
+
+    down(0, 0);
+    move(0, 60);          // downward
+    up(0, 60);
+    expect(moves[0]).toBe('down');
+    expect(ends[0]).toBe('down');
+
+    down(0, 100);
+    move(0, 40);          // upward
+    up(0, 40);
+    expect(moves.at(-1)).toBe('up');
+    expect(ends.at(-1)).toBe('up');
+  });
+
+  it('a horizontal gesture still names left and right', () => {
+    const seen = [];
+    detach = attachPointerGesture(el, { onSwipeMove: e => seen.push(e.direction) }, { axis: 'x' });
+    down(100, 0);
+    move(40, 0);
+    expect(seen.at(-1)).toBe('left');
+    up(40, 0);
+  });
+
+  it('never reports an off-axis direction for sideways drift during a vertical drag', () => {
+    const seen = [];
+    detach = attachPointerGesture(el, { onSwipeMove: e => seen.push(e) }, { axis: 'y' });
+    down(0, 0);
+    move(25, 60); // mostly down, but drifting right
+    const e = seen.at(-1);
+    expect(e.direction).toBe('down'); // not 'right'
+    expect(e.dx).toBe(0);             // and the off-axis delta is not passed through
+    up(25, 60);
+  });
+
   it('an axis-y gesture ignores a horizontal drag', () => {
     const onSwipeMove = vi.fn();
     detach = attachPointerGesture(el, { onSwipeMove }, { axis: 'y' });
     down(0, 0);
     move(TAP_THRESHOLD + 10, 0);
     expect(onSwipeMove).not.toHaveBeenCalled();
+  });
+});
+
+describe('attachPointerGesture — multi-touch', () => {
+  const otherPointer = (type, x, y = 0) => el.dispatchEvent(
+    new PointerEvent(type, { button: 0, pointerId: 99, clientX: x, clientY: y, bubbles: true, cancelable: true })
+  );
+
+  it('ignores a second finger instead of jumping to its coordinates', () => {
+    const seen = [];
+    detach = attachPointerGesture(el, { onSwipeMove: e => seen.push(e.dx) });
+    down(100);
+    move(100 - TAP_THRESHOLD - 10); // first finger drags left
+    const afterFirst = seen.at(-1);
+
+    otherPointer('pointermove', 500); // a stray second finger, far away
+    expect(seen.at(-1)).toBe(afterFirst); // no extra move reported
+
+    up(100 - TAP_THRESHOLD - 10);
+  });
+
+  it('a second finger lifting does not end the first finger\'s gesture', () => {
+    const ends = [];
+    detach = attachPointerGesture(el, { onSwipeMove: () => {}, onSwipe: e => ends.push(e.dx) });
+    down(100);
+    move(100 - TAP_THRESHOLD - 10);
+
+    otherPointer('pointerup', 500);
+    expect(ends).toHaveLength(0); // still dragging
+
+    up(100 - TAP_THRESHOLD - 10);
+    expect(ends).toHaveLength(1);
   });
 });
 

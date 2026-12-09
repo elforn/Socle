@@ -124,11 +124,26 @@ export function attachPointerGesture(element, handlers = {}, {
     return named ?? defaultThreshold();
   };
 
+  // A second finger on the same element delivers its own pointermove events
+  // here. Without this they were read as the first finger's, so a two-finger
+  // touch — a pinch attempt, or a stray thumb — made the gesture jump to the
+  // other finger's coordinates. touch-action keeps pinch-zoom and the scroll
+  // claim already ignores multi-touch, so the browser still handles the pinch;
+  // this just stops us also acting on it.
+  const isOurPointer = (e) => !g || e.pointerId === undefined || e.pointerId === g.pointerId;
+
   const removeInflight = () => {
     element.removeEventListener('pointermove', onMove);
     element.removeEventListener('pointerup', onUp);
     element.removeEventListener('pointercancel', onCancel);
   };
+
+  // Named for the axis the gesture owns, never from dx alone: a vertical
+  // gesture reading dx reported 'left'/'right' for sideways drift it had
+  // already decided not to act on, and null for the direction it did mean.
+  const directionOf = (dx, dy) => (axis === 'x'
+    ? (dx > 0 ? 'right' : dx < 0 ? 'left' : null)
+    : (dy > 0 ? 'down' : dy < 0 ? 'up' : null));
 
   const makeEvent = (gesture, type, endX, endY, dx, dy, extra = {}) => ({
     type,
@@ -136,7 +151,7 @@ export function attachPointerGesture(element, handlers = {}, {
     endX, endY, dx, dy,
     distance: Math.sqrt(dx * dx + dy * dy),
     duration: Date.now() - gesture.startTime,
-    direction: dx > 0 ? 'right' : dx < 0 ? 'left' : null,
+    direction: directionOf(dx, dy),
     velocity: null,
     originalEvent: gesture.originalEvent,
     ...extra,
@@ -146,9 +161,8 @@ export function attachPointerGesture(element, handlers = {}, {
   const makeStaticEvent = (gesture, type, endX, endY) =>
     makeEvent(gesture, type, endX, endY, endX - gesture.startX, endY - gesture.startY, { direction: null });
 
-  // Reported along the axis the gesture owns; the off-axis delta is zeroed
-  // because the gesture only ever committed to one axis, so movement on the
-  // other is noise the consumer must not act on.
+  // The off-axis delta is zeroed: the gesture committed to one axis, so
+  // movement on the other is noise the consumer must not act on.
   const swipeMoveEvent = (gesture, e, dx, dy) => (axis === 'x'
     ? makeEvent(gesture, 'swipemove', e.clientX, gesture.startY, dx, 0)
     : makeEvent(gesture, 'swipemove', gesture.startX, e.clientY, 0, dy));
@@ -199,7 +213,7 @@ export function attachPointerGesture(element, handlers = {}, {
   };
 
   const onMove = (e) => {
-    if (!g) return;
+    if (!g || !isOurPointer(e)) return;
     const dx = e.clientX - g.startX;
     const dy = e.clientY - g.startY;
 
@@ -252,6 +266,7 @@ export function attachPointerGesture(element, handlers = {}, {
   };
 
   const onUp = (e) => {
+    if (!isOurPointer(e)) return;
     clearTimeout(holdTimer);
     removeInflight();
     const ended = g;
@@ -273,23 +288,16 @@ export function attachPointerGesture(element, handlers = {}, {
       e.preventDefault();
       const dx = e.clientX - ended.startX;
       const dy = e.clientY - ended.startY;
-      const duration = Date.now() - ended.startTime;
       const own = axis === 'x' ? dx : dy;
-      call('onSwipe', {
-        type: 'swipe',
-        startX: ended.startX, startY: ended.startY,
-        endX: axis === 'x' ? e.clientX : ended.startX,
-        endY: axis === 'x' ? ended.startY : e.clientY,
-        dx: axis === 'x' ? dx : 0,
-        dy: axis === 'x' ? 0 : dy,
-        distance: Math.abs(own),
-        duration,
-        direction: axis === 'x'
-          ? (dx > 0 ? 'right' : 'left')
-          : (dy > 0 ? 'down' : 'up'),
-        velocity: duration > 0 ? Math.abs(own) / duration : 0,
-        originalEvent: ended.originalEvent,
-      });
+      const duration = Date.now() - ended.startTime;
+      call('onSwipe', makeEvent(
+        ended, 'swipe',
+        axis === 'x' ? e.clientX : ended.startX,
+        axis === 'x' ? ended.startY : e.clientY,
+        axis === 'x' ? dx : 0,
+        axis === 'x' ? 0 : dy,
+        { velocity: duration > 0 ? Math.abs(own) / duration : 0 },
+      ));
       return;
     }
 
@@ -301,7 +309,8 @@ export function attachPointerGesture(element, handlers = {}, {
   // An interrupted drag has moved content that nothing else will put back —
   // the consumer never sees a release, so it must be told the gesture died or
   // it is left mid-transform.
-  const onCancel = () => {
+  const onCancel = (e) => {
+    if (!isOurPointer(e)) return;
     clearTimeout(holdTimer);
     removeInflight();
     const ended = g;

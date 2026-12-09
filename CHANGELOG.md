@@ -10,7 +10,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [1.8.0] — 2026-12-08
+## [1.8.0] — 2026-12-09
 
 Adds `modules/ui/`, the first opinionated UI element set, and consolidates the
 four separate copies of the pointer-gesture machine into one primitive in
@@ -69,6 +69,14 @@ looks on update — see **Changed** before upgrading.
 - `onSwipe` reported horizontal metrics (`dy: 0`, velocity from `dx`) even for a
   vertical gesture. Both `onSwipe` and `onSwipeMove` now report along the axis
   the gesture owns.
+- `e.direction` was derived from `dx` in every handler, so a vertical gesture
+  reported `null` for the direction it meant — and `'left'`/`'right'` for
+  sideways drift it had already decided not to act on. It is now named along the
+  owned axis everywhere: `'up'`/`'down'` for a vertical gesture.
+- A second finger on a gesture surface fed its coordinates into the first
+  finger's gesture, so a stray thumb or a pinch attempt made the drag jump.
+  Moves, releases and cancels from any other pointer are now ignored; the
+  browser still handles the pinch, as it always did.
 - A `touch-action` set by a gesture is restored when the gesture detaches, so a
   consumer that attaches and detaches on its own state cannot leave an axis
   conceded for a gesture that is no longer there.
