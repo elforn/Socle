@@ -10,6 +10,32 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.8.1] — 2026-12-10
+
+Two fixes to `<segmented-control>`, both found by trying it against real
+accents and inside a real sheet.
+
+### Fixed
+- The selected segment is now marked by an **underbar** as well as the accent
+  label. Colour alone was not enough: an app sets its own accent, and across
+  ten plausible brand colours the raw accent cleared 3:1 against the segment
+  surface for only six of them — and colour is no cue at all to someone who
+  does not separate that hue from grey. The bar is a shape, so it reads
+  whatever accent you pick. It is absolutely positioned and does not move the
+  label.
+- Reference app: the theme picker sat flush against the bottom and side edges
+  of its sheet, which made the spacing look lopsided — 13px above it, 0 below.
+  The sheet is `padding: 0` because its menu rows are full-bleed, where
+  touching an edge reads as intentional; a boxed control does not. It now gets
+  the same inset the rows get.
+
+### Note for apps
+`<segmented-control>` carries no outer margin, like every element here —
+spacing it is your layout's job. If you place it in a sheet or dialog with
+`padding: 0`, give it the inset the surrounding content has.
+
+---
+
 ## [1.8.0] — 2026-12-10
 
 Adds `modules/ui/`, the first opinionated UI element set, and consolidates the

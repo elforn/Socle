@@ -276,6 +276,15 @@ class YearHeader extends Gestures(AppElement) {
           color: var(--color-danger, #d32f2f);
         }
 
+        /* The sheet is padding:0 because menu-item rows are full-bleed and a
+           row touching the edge reads as intentional. A boxed control does
+           not — it looks like it is falling off the bottom — so it gets the
+           inset the rows get from their own padding, plus room underneath. */
+        .sheet-control {
+          padding-inline: var(--space-5);
+          padding-block: var(--space-2) var(--space-5);
+        }
+
         .menu-section-label {
           font-size: var(--font-size-caption);
           font-weight: var(--font-weight-semibold);
@@ -451,7 +460,9 @@ class YearHeader extends Gestures(AppElement) {
       <dialog id="theme-sheet">
         <div class="menu-handle"></div>
         <p class="menu-section-label">${t('year-header.theme')}</p>
-        <segmented-control id="theme-pick"></segmented-control>
+        <div class="sheet-control">
+          <segmented-control id="theme-pick"></segmented-control>
+        </div>
       </dialog>
     `;
   }

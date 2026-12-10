@@ -107,7 +107,9 @@ Segments are a **data property, not slotted content** — which is what lets the
 
 Two measurements drove the design, and both are easy to undo by accident:
 
-**The selected label carries the state, not the shadow.** `--shadow-card` is invisible on a dark ground, and `--color-surface` against `--color-surface-raised` is only ~1.2:1 in *both* themes — so on dark there was no signal at all. The accent label is what survives.
+**The selected segment is marked three ways: a lift, an accent label, and an underbar.** `--shadow-card` is invisible on a dark ground, and `--color-surface` against `--color-surface-raised` is only ~1.2:1 in *both* themes — so on dark the lift alone was no signal at all.
+
+The underbar exists because colour alone is not enough either. You set your own accent, and across ten plausible brand colours the raw accent cleared 3:1 against this surface for only six of them. A bar is a *shape*, so it reads whatever hue you choose, and for anyone who does not separate that hue from grey it is the only cue that survives. It is absolutely positioned so it never shifts the label off centre.
 
 **It uses `--color-accent-text`, not `--color-accent`.** Text is judged at 4.5:1 where a mark or a border only needs 3:1, and the raw accent is 2.72:1 on white. If you change your accent, [set `--color-accent-text` too](theming.md#accent-coloured-text) — it cannot be derived automatically.
 
@@ -116,6 +118,8 @@ Inactive labels are full-strength `--color-text-primary`, not `--color-text-seco
 ### Styling
 
 `part="track"` and `part="segment"` are exposed. The track is `--radius-md` with `--radius-sm` segments — one step apart so the 4px inset stays visible. It is deliberately **not** a pill: at the 1.8.0 radius scale a fully-rounded track no longer matches the buttons and cards it shares a sheet with.
+
+The component carries **no outer margin** — spacing it is your layout's job, as with every element here. Worth knowing if you drop it into a sheet or dialog with `padding: 0`: full-bleed list rows look right touching an edge, but a boxed control looks like it is falling off. Give it the same inset the surrounding content has.
 
 ---
 
