@@ -1,7 +1,8 @@
 import { AppElement } from '../../../_lib/core/app-element.js';
 import { Gestures } from '../../../_lib/modules/gestures/gestures.js';
 import { t, setLocale, getLocale } from '../../../_lib/core/strings.js';
-import { setTheme, getTheme } from '../../../_lib/core/theme/theme.js';
+import { setTheme, getTheme, onThemeChange } from '../../../_lib/core/theme/theme.js';
+import '../../../_lib/modules/ui/segmented-control.js';
 import * as Store from '../../../_lib/core/store/store.js';
 import { exportData, importData, downloadExport, readImportFile } from '../../../_lib/modules/sync/sync.js';
 import { compressImage } from '../../../_lib/modules/images/images.js';
@@ -450,13 +451,7 @@ class YearHeader extends Gestures(AppElement) {
       <dialog id="theme-sheet">
         <div class="menu-handle"></div>
         <p class="menu-section-label">${t('year-header.theme')}</p>
-        ${['system', 'light', 'dark'].map(v => {
-          const active = getTheme() === v;
-          return `<button class="menu-item" data-theme-value="${v}">
-            <span>${t('year-header.theme-' + v)}</span>
-            ${active ? `<span class="badge selected">✓</span>` : ''}
-          </button>`;
-        }).join('')}
+        <segmented-control id="theme-pick"></segmented-control>
       </dialog>
     `;
   }
@@ -655,14 +650,27 @@ class YearHeader extends Gestures(AppElement) {
     };
     this._themeSheet.addEventListener('click', this._onThemeSheetBackdrop);
 
+    // Three short, mutually exclusive options — the segmented control's case.
+    // Labels come from strings.js, so they stay translated.
+    this._themePick = this.shadowRoot.querySelector('#theme-pick');
+    this._themePick.options = ['system', 'light', 'dark']
+      .map(v => ({ value: v, label: t('year-header.theme-' + v) }));
+    this._themePick.value = getTheme();
+
     this._onThemeSelect = e => {
-      const btn = e.target.closest('[data-theme-value]');
-      if (!btn || btn.dataset.themeValue === getTheme()) return;
-      setTheme(btn.dataset.themeValue);
+      setTheme(e.detail.value);
       this._themeSheet.close();
       this._updateThemeBtn();
     };
-    this._themeSheet.addEventListener('click', this._onThemeSelect);
+    this._themePick.addEventListener('change', this._onThemeSelect);
+
+    // The sheet is built once but the theme can change from outside it — the OS
+    // flipping while in system mode, or any other caller of setTheme. Without
+    // this the picker shows a stale selection the next time it is opened.
+    this._unsubTheme = onThemeChange(theme => {
+      this._themePick.value = theme;
+      this._updateThemeBtn();
+    });
 
     // Notifications — Notification.requestPermission() only works fired
     // synchronously from this real click, never programmatically.
@@ -714,7 +722,8 @@ class YearHeader extends Gestures(AppElement) {
     this._langDialog?.removeEventListener('click', this._onLangSelect);
     this.shadowRoot.querySelector('#theme-btn')?.removeEventListener('click', this._onThemeBtn);
     this._themeSheet?.removeEventListener('click', this._onThemeSheetBackdrop);
-    this._themeSheet?.removeEventListener('click', this._onThemeSelect);
+    this._themePick?.removeEventListener('change', this._onThemeSelect);
+    this._unsubTheme?.();
     this.shadowRoot.querySelector('#notifications-btn')?.removeEventListener('click', this._onNotificationsBtn);
     window.removeEventListener('scroll', this._onScroll);
   }

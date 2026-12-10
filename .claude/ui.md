@@ -204,9 +204,17 @@ This replaces confirmation dialogs for the most common strong CTAs. It is intent
 
 ## Tab Filter / Segmented Control
 
-Pill-shaped tab row for filtering content (Upcoming / Completed / Cancelled). Container: `--color-surface-raised` background, `--radius-full`, `--space-1` padding. Active tab: white background (or `--color-action-dark` for high-contrast variant), `--shadow-card`, `--radius-full`. Text: `--font-size-caption`, `--font-weight-semibold`.
+Built as `<segmented-control>` (`modules/ui/segmented-control.js`). Container: `--color-surface-raised` background, **`--radius-md`**, `--space-1` padding. Active segment: `--color-surface` background, `--shadow-card`, **`--radius-sm`**, label in `--color-accent-text` at `--font-weight-bold`. Inactive labels: `--color-text-primary` at `--font-weight-medium`. Text: `--font-size-caption`.
 
-Used for: view filters, time range selectors (Week / Month / Year / All time). Never more than 4 tabs. If options exceed 4, use a dropdown instead.
+Used for: view filters, time range selectors (Week / Month / Year / All time), any 2–4 short mutually exclusive options. Never more than 4. If options exceed 4, use a dropdown or a list instead.
+
+**Not a pill.** This used to specify `--radius-full` on both the track and the active segment. When the radius scale tightened to 4/8/14/20 the pill stopped matching the buttons and cards it shares a sheet with, and read as a different design language. The track sits one step above the segment so the 4px inset stays visible.
+
+**The active label carries the state, not the shadow.** `--shadow-card` is invisible on a dark ground, and the two surface tokens are only 1.2:1 apart in *both* themes — so on dark there was no signal at all. The accent label is what survives, which is why it uses `--color-accent-text` (4.5:1, the floor for text) rather than `--color-accent` (2.72:1 on white — fine for a mark, fails for a label).
+
+**Inactive labels are full-strength `--color-text-primary`, not `--color-text-secondary`.** At `--font-size-caption` the secondary token measures 2.87:1, and its own definition in `tokens.css` says "large text (18px+) only, never body-sized labels". Hierarchy comes from weight and the raised fill instead of from dimming text below readability.
+
+Do not use the multi-select toggle-button row (`aria-pressed`, each button its own tab stop) for this. It looks nearly identical and is a different control with different ARIA and keyboard behaviour.
 
 ---
 

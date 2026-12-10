@@ -1,8 +1,8 @@
 # Form controls
 
-Three presentational wrappers around native inputs: `<toggle-switch>`, `<check-box>`, `<radio-option>` (`modules/ui/toggle-switch.js`, `check-box.js`, `radio-option.js`). Each wraps a real `<input>` inside a real `<label>` — native keyboard, focus, and activation semantics come free. None of the three fake state with a styled `<div>` and ARIA.
+Four presentational wrappers around native inputs: `<toggle-switch>`, `<check-box>`, `<radio-option>`, `<segmented-control>` (one file each in `modules/ui/`). Each wraps a real `<input>` inside a real `<label>` — native keyboard, focus, and activation semantics come free. None of them fake state with a styled `<div>` and ARIA.
 
-Covered together because they share the same shape, the same two gotchas, and the same fix for both.
+Covered together because they share the same shape and the same gotchas.
 
 ## Contents
 
@@ -11,6 +11,7 @@ Covered together because they share the same shape, the same two gotchas, and th
 - [Toggle switch vs. checkbox](#toggle-switch-vs-checkbox)
 - [Checkbox: indeterminate](#checkbox-indeterminate)
 - [Radio groups: no cross-shadow `name` grouping](#radio-groups-no-cross-shadow-name-grouping)
+- [Segmented control](#segmented-control)
 - [Accessibility](#accessibility)
 - [API reference](#api-reference)
 
@@ -82,21 +83,59 @@ options.forEach(opt => opt.addEventListener('change', e => {
 
 ---
 
+## Segmented control
+
+2–4 short, mutually exclusive options on one track — a view filter, a time range, System/Light/Dark. Above four the labels stop fitting on a phone; use a list or a dropdown instead.
+
+```html
+<segmented-control id="theme"></segmented-control>
+```
+```js
+const pick = document.querySelector('#theme');
+pick.options = [
+  { value: 'system', label: 'System' },
+  { value: 'light',  label: 'Light'  },
+  { value: 'dark',   label: 'Dark'   },
+];
+pick.value = 'system';
+pick.addEventListener('change', e => setTheme(e.detail.value));
+```
+
+Segments are a **data property, not slotted content** — which is what lets the component own real `<input type="radio">` elements. Because they all share one shadow root, native grouping works, and with it one tab stop and arrow-key cycling. That is the exact inverse of [`<radio-option>`](#radio-groups-no-cross-shadow-name-grouping), where each option is its own element and `name` silently fails to group.
+
+### Why it looks the way it does
+
+Two measurements drove the design, and both are easy to undo by accident:
+
+**The selected label carries the state, not the shadow.** `--shadow-card` is invisible on a dark ground, and `--color-surface` against `--color-surface-raised` is only ~1.2:1 in *both* themes — so on dark there was no signal at all. The accent label is what survives.
+
+**It uses `--color-accent-text`, not `--color-accent`.** Text is judged at 4.5:1 where a mark or a border only needs 3:1, and the raw accent is 2.72:1 on white. If you change your accent, [set `--color-accent-text` too](theming.md#accent-coloured-text) — it cannot be derived automatically.
+
+Inactive labels are full-strength `--color-text-primary`, not `--color-text-secondary`: at this size that token measures 2.87:1, and its own definition in `tokens.css` says *"large text (18px+) only, never body-sized labels."* Hierarchy comes from weight and the raised fill instead of from dimming text below readability.
+
+### Styling
+
+`part="track"` and `part="segment"` are exposed. The track is `--radius-md` with `--radius-sm` segments — one step apart so the 4px inset stays visible. It is deliberately **not** a pill: at the 1.8.0 radius scale a fully-rounded track no longer matches the buttons and cards it shares a sheet with.
+
+---
+
 ## Accessibility
 
-All three pass `/a11y` Tier 1: native inputs are inherently keyboard-reachable and carry their own focus state, and `input:focus-visible ~ .track/.box/.dot` gives a visible focus ring without fighting the native one. Note that native checkboxes/radios activate on **Space only**, not Enter (Enter submits an enclosing form instead) — that's correct standard behaviour, not a gap.
+All four pass `/a11y` Tier 1: native inputs are inherently keyboard-reachable and carry their own focus state, and each gives a visible focus ring off the real input's own `:focus-visible` without fighting the native one. Note that native checkboxes/radios activate on **Space only**, not Enter (Enter submits an enclosing form instead) — that's correct standard behaviour, not a gap. `<segmented-control>` additionally gets what a native radiogroup gives: one tab stop for the whole control, with arrow keys cycling between segments. Verified in a real browser, since shadow DOM was the open question.
 
-The visible label lives in the slot — give these real text, the same guidance as `swipe-row`'s action button: an `aria-label` on the host with no visible text passes for screen readers but fails sighted keyboard and low-vision users.
+For the three slotted controls the visible label lives in the slot — give them real text, the same guidance as `swipe-row`'s action button: an `aria-label` on the host with no visible text passes for screen readers but fails sighted keyboard and low-vision users.
 
 ---
 
 ## API reference
 
-### `checked` attribute / property (all three)
+### `checked` attribute / property
+
+`toggle-switch`, `check-box`, `radio-option`.
 
 Boolean. Reflects onto the internal input.
 
-### `disabled` attribute / property (all three)
+### `disabled` attribute / property (all four)
 
 Boolean. Reflects onto the internal input.
 
@@ -108,9 +147,13 @@ Boolean, **not reflected as an attribute** — matches the native `<input>` prop
 
 Forwarded to the internal input. Does not give cross-element grouping — see [Radio groups](#radio-groups-no-cross-shadow-name-grouping).
 
-### `change` event (all three)
+### `options` property (`segmented-control` only)
 
-Bubbling, composed. `radio-option` only: `detail: { value, checked }`. See [Why `change` is re-dispatched](#why-change-is-re-dispatched).
+`[{ value, label }]`. Assigning re-renders the row. Labels are plain text — pass them through `t()` yourself so they stay translated.
+
+### `change` event (all four)
+
+Bubbling, composed. `radio-option`: `detail: { value, checked }`. `segmented-control`: `detail: { value }`. See [Why `change` is re-dispatched](#why-change-is-re-dispatched).
 
 ---
 

@@ -146,6 +146,32 @@ To retheme an app, override two variables in your own stylesheet:
 
 Everything that uses accent — buttons, highlights, active states — updates automatically.
 
+### Accent-coloured text
+
+If you change `--color-accent`, **set `--color-accent-text` as well.** It is the accent at *text* strength, and it cannot be derived from the accent automatically.
+
+```css
+:root {
+  --color-accent:      #2D6BE4;   /* your brand colour */
+  --color-accent-text: #204DA4;   /* the same hue, dark enough to read as text */
+}
+```
+
+Why it is a separate token: text is judged at **4.5:1**, while a mark, an icon or a border only needs **3:1**. Socle's own orange is 2.72:1 on white — fine as a fill or an underline, a failure as a label. Most brand accents have the same problem in one theme or the other, because an accent that reads well on white rarely reads well on near-black.
+
+There is no safe formula. Darkening the accent by a fixed amount was measured against ten plausible brand colours and failed for two of them in light and four in dark — a pale yellow stays too light however much black is mixed in, and a navy stays too dark however much white. So the library asks for the value rather than guessing it.
+
+**Setting it:** pick the same hue, then move it toward black (light theme) or white (dark theme) until it clears 4.5:1 against `--color-surface` — the surface accent text actually sits on. Any contrast checker will tell you; so will DevTools' colour picker, which shows the ratio inline.
+
+```css
+:root                 { --color-accent-text: #204DA4; } /* on #FFFFFF */
+[data-theme="dark"]   { --color-accent-text: #7FA9F0; } /* on #2C2C2E */
+```
+
+If you leave it unset, you inherit Socle's orange-derived default, which will look wrong beside your accent — a visible mistake rather than a silent one, which is the intent.
+
+---
+
 ### Where to put overrides
 
 **In the `<style>` block in your own `index.html`**, which already sits immediately after the tokens stylesheet:
@@ -184,6 +210,7 @@ Custom properties cascade into shadow DOM, so an override here reaches every com
 | `--color-accent` | `#E8824A` | Override to retheme |
 | `--color-accent-light` | `#FDF0E8` | Override to retheme |
 | `--color-accent-dark` | `#C4622E` | Pressed states — derived, override if needed |
+| `--color-accent-text` | `#B35526` | Accent-coloured **text** at body size. Must be set whenever you change the accent — see [Accent-coloured text](#accent-coloured-text) |
 
 Semantic colours (`--color-success`, `--color-warning`, `--color-danger` and their `-light` variants) are always paired with a text label. Colour alone is never the only state indicator.
 

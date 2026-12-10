@@ -126,7 +126,7 @@ Firefox and Chrome on Android and desktop. iOS Safari is not supported — users
 | Reorder — drag-to-reorder, cross-section, keyboard parity | ✅ Complete |
 | Filter state — localStorage-backed filter/search persistence | ✅ Complete |
 | Notifications — opt-in digests, dedup, periodic sync | ✅ Complete |
-| UI elements — swipe-row, toggle, checkbox, radio | 🚧 Growing — more elements planned |
+| UI elements — swipe-row, toggle, checkbox, radio, segmented control | 🚧 Growing — more elements planned |
 | P2P sync | 📋 Planned V2 |
 
 ## Contributing

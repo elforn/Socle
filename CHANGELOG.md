@@ -27,6 +27,10 @@ looks on update — see **Changed** before upgrading.
     completes on crossing the threshold and releasing, for lighter reversible
     actions. `driven` hands all input to a host that already owns the gesture.
     Pairs with `withUndo()` in your own code — see `docs/swipe-row.md`.
+  - `<segmented-control>` — 2–4 short mutually exclusive options on one track
+    (a view filter, System/Light/Dark). Options are a data property, so the
+    component owns the radio inputs and native grouping gives it one tab stop
+    with arrow-key cycling.
   - `<toggle-switch>`, `<check-box>`, `<radio-option>` — wrappers around a real
     `<input>` inside a real `<label>`, so keyboard and focus behaviour is
     native. See `docs/form-controls.md`.
@@ -41,6 +45,17 @@ looks on update — see **Changed** before upgrading.
 - `modules/gestures/gestures.js` now exports `LONG_PRESS_DELAY`.
 
 ### Changed
+- **New token `--color-accent-text`.** Accent-coloured text at body size,
+  darker than `--color-accent-dark` because text is judged at 4.5:1 where a
+  mark or a border needs 3:1 — Socle's own accent is 2.72:1 on white and fails
+  as a label. **If you change `--color-accent`, set this too**; it cannot be
+  derived from the accent (measured against ten plausible brand colours: a
+  fixed darkening fails for two in light and four in dark). See
+  `docs/theming.md` → Accent-coloured text.
+- `.claude/ui.md`'s segmented-control section specified `--radius-full` on both
+  the track and the active segment, which stopped matching the buttons and
+  cards it shares a sheet with once the radius scale tightened. It now
+  describes the shipped component.
 - **Border radius is tighter: `--radius-sm/md/lg/xl` go from `6/12/20/28` to
   `4/8/14/20`.** Every component using these tokens looks slightly less rounded
   after you update. To keep the old values, or any others, put them in the
@@ -90,6 +105,10 @@ looks on update — see **Changed** before upgrading.
 - `<swipe-row>`'s selected-row background was translucent (`--color-accent-subtle`)
   and sat directly over the solid reveal colour, so a selected row bled red
   through and read muddy. Now uses the opaque `--color-accent-light`.
+- Reference app: the theme picker was three hand-rolled rows with a tick; it is
+  now a `<segmented-control>`, and keeps itself in sync when the theme changes
+  from outside the sheet (an OS flip in system mode) rather than showing a
+  stale selection on reopen.
 - Reference app: deleting a goal by swipe had no undo at all, while deleting the
   same goal from its dialog did. All three lists now offer undo, and restore the
   goal's progress rather than bringing it back at 0%.

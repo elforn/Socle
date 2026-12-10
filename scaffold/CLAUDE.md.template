@@ -15,6 +15,7 @@ Installed modules: {{MODULES}}
 - History API router from `_lib/core/router/`
 - Service worker with offline-first caching
 - Accent colour: `{{ACCENT_COLOR}}`. To change it — or any other token — add a `:root` override to the `<style>` block in `index.html`. That file is yours, so `socle update` never overwrites it. Do **not** edit `_lib/core/styles/tokens.css`: it is library-owned and replaced wholesale on update.
+- If you change `--color-accent`, set `--color-accent-text` too. Text needs 4.5:1 where a mark needs 3:1, so most accents are unreadable as a label without a darker (light theme) or lighter (dark theme) variant. It cannot be derived automatically — see `docs/theming.md`.
 - Target browsers: Firefox and Android Chrome. iOS Safari is not supported — direct users to install Firefox.
 
 ---

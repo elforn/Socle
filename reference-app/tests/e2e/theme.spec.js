@@ -40,12 +40,16 @@ async function openThemeSheet(page) {
   );
 }
 
+// The picker is a <segmented-control>, so the real target is the radio input
+// inside its shadow root. Clicking it exercises the whole chain a user does:
+// native change -> the component's composed change -> setTheme.
 async function selectTheme(page, value) {
   await page.evaluate(v => {
     document.querySelector('app-router').shadowRoot
       .querySelector('home-page').shadowRoot
       .querySelector('year-header').shadowRoot
-      .querySelector(`[data-theme-value="${v}"]`).click();
+      .querySelector('#theme-pick').shadowRoot
+      .querySelector(`input[value="${v}"]`).click();
   }, value);
 }
 
