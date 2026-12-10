@@ -10,7 +10,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [1.8.0] — 2026-12-09
+## [1.8.0] — 2026-12-10
 
 Adds `modules/ui/`, the first opinionated UI element set, and consolidates the
 four separate copies of the pointer-gesture machine into one primitive in
