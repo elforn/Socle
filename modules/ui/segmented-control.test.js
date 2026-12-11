@@ -142,6 +142,31 @@ describe('segmented-control — contrast-critical styling', () => {
     expect(all).toContain('.seg:has(input:checked)::after { opacity: 1; }');
   });
 
+  it('a label too long for its segment truncates with an ellipsis', () => {
+    // text-overflow is not inherited and applies to the box whose own inline
+    // content overflows — .seg is a flex container, so putting it there did
+    // nothing. The span also needs min-inline-size to shrink below its text.
+    // Without both, a long label was clipped at BOTH ends (the segment centres
+    // its content) with nothing marking the truncation.
+    const all = css();
+    const rule = all.slice(all.indexOf('.seg > span'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('text-overflow: ellipsis');
+    expect(body).toContain('overflow: hidden');
+    expect(body).toContain('min-inline-size: 0');
+  });
+
+  it('the segment clips, which is also what lets it shrink', () => {
+    // A flex item's automatic minimum size is only 0 when overflow is not
+    // visible. Remove this and one long label pushes the track past its
+    // container instead of the segments sharing the width.
+    const all = css();
+    const seg = all.slice(all.indexOf('.seg {'));
+    const body = seg.slice(0, seg.indexOf('}'));
+    expect(body).toContain('overflow: hidden');
+    expect(body).toContain('white-space: nowrap');
+  });
+
   it('the track is not a pill', () => {
     const all = css();
     const rule = all.slice(all.indexOf('.track {'));

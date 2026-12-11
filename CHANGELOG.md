@@ -10,6 +10,25 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.8.2] — 2026-12-10
+
+### Fixed
+- `<segmented-control>`: a label too long for its segment was clipped at
+  **both ends** with no ellipsis — `Direct Elimination` rendered as roughly
+  `rect Eliminat`, with nothing marking the truncation or saying which end was
+  missing. Two causes: `text-overflow: ellipsis` sat on the flex container
+  rather than the element whose own inline content overflows (and it is not
+  inherited), and the label was a flex item with `min-width: auto`, so it
+  refused to shrink below its text. Labels now truncate from the end with an
+  ellipsis, and segments still share the track equally.
+
+### Note for apps
+An ellipsis appearing on a real device is a signal, not a feature: `Ép…`
+identifies nothing. It means the segmented control is the wrong control for
+that data — use a list or a dropdown, which show the whole label.
+
+---
+
 ## [1.8.1] — 2026-12-10
 
 Two fixes to `<segmented-control>`, both found by trying it against real

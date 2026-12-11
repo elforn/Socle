@@ -119,6 +119,12 @@ Inactive labels are full-strength `--color-text-primary`, not `--color-text-seco
 
 `part="track"` and `part="segment"` are exposed. The track is `--radius-md` with `--radius-sm` segments — one step apart so the 4px inset stays visible. It is deliberately **not** a pill: at the 1.8.0 radius scale a fully-rounded track no longer matches the buttons and cards it shares a sheet with.
 
+### When a label does not fit
+
+Labels truncate from the end with an ellipsis — `Direct Elimination` becomes `Direct…`. The segments always share the track's width equally, so one long label does not squeeze the others or push the track past its container.
+
+That is a graceful failure, not a licence to use long labels: `Ép…` and `Sa…` tell a user nothing. Treat an ellipsis appearing on a real device as a signal that this is the wrong control for that data — a list or a dropdown shows the whole label.
+
 The component carries **no outer margin** — spacing it is your layout's job, as with every element here. Worth knowing if you drop it into a sheet or dialog with `padding: 0`: full-bleed list rows look right touching an edge, but a boxed control looks like it is falling off. Give it the same inset the surrounding content has.
 
 ---

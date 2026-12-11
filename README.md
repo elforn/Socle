@@ -110,7 +110,7 @@ Firefox and Chrome on Android and desktop. iOS Safari is not supported — users
 
 ## Status
 
-**Current version: 1.8.1** — see [CHANGELOG.md](CHANGELOG.md)
+**Current version: 1.8.2** — see [CHANGELOG.md](CHANGELOG.md)
 
 | Module | Status |
 |--------|--------|

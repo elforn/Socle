@@ -59,10 +59,25 @@ class SegmentedControl extends AppElement {
           color: var(--color-text-primary);
           font-weight: var(--font-weight-medium);
           white-space: nowrap;
+          /* Also what lets a segment shrink: a flex item's automatic minimum
+             size is only 0 when overflow is not visible. Without it the track
+             would be pushed wider than its container by a long label. */
           overflow: hidden;
-          text-overflow: ellipsis;
           transition: background var(--duration-fast) var(--ease-out),
                       color var(--duration-fast) var(--ease-out);
+        }
+
+        /* The ellipsis has to live on the span, not on .seg: .seg is a flex
+           container, and text-overflow applies to the box whose own inline
+           content overflows — it is not inherited. min-inline-size overrides
+           the flex item's auto minimum, without which the span refuses to
+           shrink below its text and spills past the segment. Both were wrong
+           in 1.8.0/1.8.1, and because the segment centres its content a long
+           label was clipped at BOTH ends with nothing marking the truncation. */
+        .seg > span {
+          min-inline-size: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         input {
