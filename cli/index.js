@@ -836,6 +836,16 @@ export async function updateLib(projectDir, ask) {
     console.log('  Existing relative _lib/ imports keep working — the alias is additive.');
     console.log('  See docs/shared-code.md for the multi-app layout it enables.');
   }
+  if (_semverLt(current.version, '1.8.3')) {
+    console.log('\n  ── Locale boot call (one manual step) ──');
+    console.log('  strings.js now applies the stored locale at module load and sets <html lang>,');
+    console.log('  so the boot call is redundant. Delete from app/main.js:');
+    console.log("       import { setLocale, getLocale } from './_lib/core/strings.js';");
+    console.log('       setLocale(getLocale());');
+    console.log("  Left in place it still writes 'en' to localStorage on a device that never chose");
+    console.log('  a language, which blocks any later locale detection. Drop any line of your own');
+    console.log('  that sets document.documentElement.lang too.');
+  }
   // ── end migrations ──────────────────────────────────────────────────────────
 
   fs.writeFileSync(libVersionPath, JSON.stringify({ ...current, version: latest }, null, 2) + '\n');

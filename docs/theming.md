@@ -15,16 +15,14 @@ Socle ships a warm-dark palette that activates via a `data-theme` attribute on `
 
 ### Setup
 
-`initTheme()` is called once in `app/main.js`, before `setLocale` and `boot`:
+`initTheme()` is called once in `app/main.js`, before `boot`:
 
 ```js
 import { initTheme } from './_lib/core/theme/theme.js';
 import './strings.js';
-import { setLocale, getLocale } from './_lib/core/strings.js';
 import { boot } from './_lib/core/store/store.js';
 
 initTheme();
-setLocale(getLocale());
 await boot({ dbName: 'myapp', reducer });
 ```
 

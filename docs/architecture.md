@@ -558,7 +558,7 @@ setLocale('fr');
 location.reload();
 ```
 
-`setLocale` writes to `localStorage`. `getLocale` reads from `localStorage` and defaults to `'en'`. On reload, `app/main.js` imports `strings.js` before anything renders — the active locale is already set when the first component connects.
+`setLocale` writes to `localStorage` and sets `<html lang>`. `getLocale` reads from `localStorage` and defaults to `'en'`. On reload, `strings.js` applies the stored locale at module load — `app/main.js` imports it before anything renders, so the active locale is already set when the first component connects. There is no boot call to make.
 
 `t(key)` resolves: active locale → `'en'` → key. It never returns an empty string.
 
@@ -581,11 +581,13 @@ t('export.year', { year: 2026 }); // → 'Export 2026'
 
 #### `setLocale(locale)`
 
-Sets the active locale and persists it to `localStorage`. Falls back to `'en'` if the locale has no registered strings.
+Sets the active locale, persists it to `localStorage`, and sets `document.documentElement.lang`. Falls back to `'en'` if the locale has no registered strings.
+
+Persistence records a *choice*, not a default: if the resolved locale is `'en'` and nothing is stored yet, nothing is written. This keeps "never chose a language" distinguishable from "chose English", which an app needs if it later adds locale detection. An explicit switch back to `'en'` once a locale is stored does persist.
 
 #### `getLocale()`
 
-Returns the active locale from `localStorage`, defaulting to `'en'`.
+Returns the active locale from `localStorage`, defaulting to `'en'`. Read `localStorage.getItem('locale')` directly to tell a stored choice from the default.
 
 #### `reset()`
 

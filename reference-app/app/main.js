@@ -2,7 +2,6 @@ import { initTheme } from '../_lib/core/theme/theme.js';
 import './strings.js';
 import './locales/fr.js';
 import './locales/ca.js';
-import { setLocale, getLocale } from '../_lib/core/strings.js';
 import { boot } from '../_lib/core/store/store.js';
 import { reducer } from './store/reducer.js';
 import { setBasePath } from '../_lib/core/router/router.js';
@@ -23,7 +22,6 @@ import './pages/home-page.js';
 import './pages/not-found-page.js';
 
 initTheme();
-setLocale(getLocale());
 
 await boot({ dbName: 'youryear', reducer });
 

@@ -377,10 +377,10 @@ Two non-negotiable habits:
 
 **V1 locale system (`core/strings.js`):**
 - `defineStrings(obj, locale = 'en')` — registers strings for a locale. Call multiple times for multiple locales.
-- `setLocale(locale)` — switches the active locale. Persists choice to `localStorage`. Falls back to `'en'` if the locale has no registered strings.
-- `getLocale()` — reads active locale from `localStorage`, defaults to `'en'`.
+- `setLocale(locale)` — switches the active locale, persists the choice to `localStorage`, and sets `<html lang>`. Falls back to `'en'` if the locale has no registered strings. **Persistence records a choice, never a default:** resolving to `'en'` with nothing stored writes nothing, so "never chose a language" stays distinguishable from "chose English" — the distinction any later locale detection depends on. An explicit switch back to `'en'` once a locale is stored does persist.
+- `getLocale()` — reads active locale from `localStorage`, defaults to `'en'`. Read `localStorage.getItem('locale')` directly to tell a stored choice from the default.
 - `t(key, params?)` — resolves: active locale → `'en'` → key (never silent empty string). Optional `params` object substitutes `{placeholder}` tokens in the resolved string.
-- **`setLocale(getLocale())` must be called in `main.js` before `boot()`** — this applies the locale persisted from the previous session. Without it, the app always boots in `'en'` even when the user previously selected a different language.
+- **No boot call is needed.** `strings.js` applies the stored locale at module load and syncs `<html lang>`; `app/main.js` imports `app/strings.js` first, so the locale is active before the first component connects. The old `setLocale(getLocale())` line has been removed from the scaffold — it is now redundant and, on a device that has never chosen a language, the one path that still stamps `'en'` into storage.
 - Language switching triggers `location.reload()` — the new locale is read from `localStorage` on next boot.
 - App locale packs live at `app/locales/<locale>.js` and are imported in `app/main.js`.
 

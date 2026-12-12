@@ -93,6 +93,17 @@ test.describe('Language picker', () => {
     expect(await editBtnText(page)).toBe('Modifier');
   });
 
+  test('a first visit does not persist a locale choice', async ({ page }) => {
+    expect(await page.evaluate(() => localStorage.getItem('locale'))).toBeNull();
+    expect(await editBtnText(page)).toBe('Edit');
+  });
+
+  test('html lang follows the selected locale', async ({ page }) => {
+    expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
+    await switchLocale(page, 'ca');
+    expect(await page.evaluate(() => document.documentElement.lang)).toBe('ca');
+  });
+
   test('switching back to English restores English strings', async ({ page }) => {
     await switchLocale(page, 'fr');
     await switchLocale(page, 'en');

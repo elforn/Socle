@@ -10,6 +10,44 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.8.3] — 2026-12-12
+
+### Fixed
+- `core/strings.js` no longer persists `'en'` as if the user had chosen it.
+  The old boot call `setLocale(getLocale())` wrote the fallback to
+  `localStorage` on a fresh device, so "never picked a language" became
+  indistinguishable from "picked English" — permanently. An app that later
+  shipped a French pack, or added `navigator.language` detection, could not
+  tell the two apart and would keep existing users in English. `setLocale`
+  now writes only when there is a choice to record: resolving to `'en'` with
+  nothing stored (a first boot, or a request for an unregistered locale)
+  leaves storage untouched. An explicit switch back to English after a
+  locale *is* stored still persists.
+- `core/strings.js` now keeps `<html lang>` in sync with the active locale.
+  Nothing set it before, so a French or Catalan app still got English
+  hyphenation, font selection, `text-transform: uppercase` casing rules and
+  speech synthesis. `setLocale` sets `document.documentElement.lang`, guarded
+  for non-DOM environments.
+
+### Changed
+- The active locale is applied at module load, from `localStorage`. The
+  `setLocale(getLocale())` call in `app/main.js` is no longer needed and has
+  been removed from the scaffold.
+
+### Note for apps
+The boot call is now a harmless no-op, so nothing breaks if you leave it —
+but **delete `setLocale(getLocale())` and its import from `app/main.js`**,
+because on a device that has never chosen a language it is the one remaining
+path that stamps `'en'` into storage. Any app that set
+`document.documentElement.lang` itself should drop that line too.
+
+`navigator.languages` detection is deliberately **not** included: no app has
+shipped it, and the library does not add behaviour for an unobserved problem.
+The storage fix is what makes it implementable later — an app can now add it
+in `main.js` by checking `localStorage.getItem('locale')` directly.
+
+---
+
 ## [1.8.2] — 2026-12-10
 
 ### Fixed
