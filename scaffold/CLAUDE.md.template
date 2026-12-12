@@ -139,6 +139,17 @@ subscribe('goals', this._onGoals = goals => this._renderGoals(goals));
 unsubscribe('goals', this._onGoals);
 ```
 
+Events replay in the order you dispatched them, including events dispatched in
+the same millisecond, so reloading reproduces the state the live session had.
+Order matters for reducers like create-then-modify, and you can rely on it: a
+store test may dispatch a sequence, reload, and assert the computed result. The
+log orders by `recordedAt`, which is kept unique per device for this reason —
+read `occurredAt` for anything you show the user, and set it yourself when the
+event describes something that happened earlier than the moment you recorded it.
+
+(Requires Socle 1.8.3 or later. Before that, a same-millisecond tie replayed in
+random order.)
+
 ---
 
 ## Testing

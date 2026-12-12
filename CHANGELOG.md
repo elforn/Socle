@@ -6,6 +6,18 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.8.4] — 2026-12-12
+
+### Changed
+- The scaffolded `CLAUDE.md` now states that events replay in dispatch order,
+  including events dispatched in the same millisecond, and that a store test
+  may reload and assert a computed result. The app template documented
+  `dispatch`/`subscribe` without ever saying what order the log replays in, so
+  the guarantee added in 1.8.3 was invisible to app developers. Also points at
+  `occurredAt` as the field to read for display.
+
+---
+
 ## [1.8.3] — 2026-12-12
 
 ### Fixed
