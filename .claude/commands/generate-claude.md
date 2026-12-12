@@ -48,7 +48,13 @@ If you cannot determine what changed (e.g. no prior generation commit exists), d
 
 Read every file in `.claude/commands/` and classify it using this table.
 Update the table if commands have been added or significantly changed since
-the last generation run — this table is the record of every decision made.
+the last generation run — this table is the record of every adaptation decision.
+
+It maps library commands to their scaffold counterparts, so it is not an
+inventory of `scaffold/.claude/commands/`. Four commands there are
+scaffold-native with no library source — `contribute.md`, `contribution-scan.md`,
+`landing-page.md` and `setup-claude.md`. They are app-developer commands, they
+are never generated from anything, and they are edited in `scaffold/` directly.
 
 | Command | App relevance | Action | Reason |
 |---|---|---|---|
@@ -69,7 +75,7 @@ the last generation run — this table is the record of every decision made.
 | `gesture.md` | No | Exclude | Gestures come from `_lib/`, app devs don't write gesture implementations. |
 | `generate-claude.md` | No | Exclude | This is a library development tool only. |
 | `upgrade.md` | No | Exclude | Prepares migration handling in the CLI for a new library release — library development only. |
-| `contribute.md` | Yes | Include as-is | Written specifically for app developers. References library GitHub URL — update before generating. |
+| `contribute.md` | Yes | Scaffold-native — no library source | Lives only in `scaffold/.claude/commands/` and is written for app developers, so there is nothing to adapt. Edit it there directly. Links to the library issue tracker — check the URL still resolves before generating. |
 
 ---
 

@@ -232,7 +232,7 @@ export function findModuleImports(appDir, moduleName) {
 
 function buildTokenMap(options) {
   const {
-    appName, appShortName, appDescription, githubUser, version, port,
+    appName, appShortName, appDescription, version, port,
     includeGestures, includeSync, includeImages,
     includeAppHeader, includeModal, includeToast,
     storeType = 'event-log',
@@ -526,7 +526,6 @@ function buildTokenMap(options) {
     APP_SHORT_NAME:  appShortName,
     APP_DESCRIPTION: appDescription,
     LANG:            'en',
-    GITHUB_USER:     githubUser,
     PORT:            String(port),
     THEME_COLOR_LIGHT: '#F5F2EE',
     THEME_COLOR_DARK:  '#1C1C1E',
@@ -546,7 +545,7 @@ function buildTokenMap(options) {
 
 export function scaffoldApp(options, destDir) {
   const {
-    appName, appShortName, appDescription, githubUser,
+    appName, appShortName, appDescription,
     includeSync = false, includeGestures = true, includeImages = false,
     includeAppHeader = false, includeModal = false, includeToast = false,
     includeReorder = false, includeFilterState = false,
@@ -556,7 +555,7 @@ export function scaffoldApp(options, destDir) {
   } = options;
 
   const resolvedOptions = {
-    appName, appShortName, appDescription, githubUser, version, port,
+    appName, appShortName, appDescription, version, port,
     includeGestures, includeSync, includeImages,
     includeAppHeader, includeModal, includeToast, includeReorder, includeFilterState,
     storeType, exportExt,
@@ -961,7 +960,6 @@ async function runScaffold(dirArg) {
   const appName        = (await ask(`App name [${defaultName}]: `)).trim() || defaultName;
   const appShortName   = (await ask(`App short name [${appName}]: `)).trim() || appName;
   const appDescription = (await ask('App description [A PWA built with Socle]: ')).trim() || 'A PWA built with Socle';
-  const githubUser     = (await ask('GitHub username [your-username]: ')).trim() || 'your-username';
   const accentColor    = (await ask('Accent color (hex) [#E8824A]: ')).trim() || '#E8824A';
   const portInput      = (await ask('Dev server port [3000]: ')).trim();
   const port           = portInput && /^\d+$/.test(portInput) ? parseInt(portInput, 10) : 3000;
@@ -987,7 +985,7 @@ async function runScaffold(dirArg) {
 
   console.log('\nScaffolding...');
   scaffoldApp({
-    appName, appShortName, appDescription, githubUser, accentColor, version, port,
+    appName, appShortName, appDescription, accentColor, version, port,
     storeType, exportExt,
     includeGestures:  selectedModules.includes('gestures'),
     includeSync:      selectedModules.includes('sync'),

@@ -6,6 +6,31 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.8.5] — 2026-12-12
+
+### Fixed
+- The scaffolded `README.md` linked "Built with Socle" to
+  `github.com/<your-username>/socle` — the app developer's own account, via the
+  `%%GITHUB_USER%%` token. Socle is always at one address, so the link 404'd
+  for every app that had not forked the library. It now points at
+  `https://github.com/elforn/Socle`.
+- `/contribute` told app developers to "open an issue on the Socle GitHub
+  repository" without saying where. It now links to the issue tracker.
+
+### Changed
+- The scaffold CLI no longer prompts for a GitHub username. That answer was
+  consumed by exactly one token — the broken README link above — so once the
+  link was fixed the prompt had no remaining use. One fewer question at
+  scaffold time; generated projects are otherwise identical.
+- `/generate-claude`'s command table now states that it maps library commands
+  to their scaffold counterparts rather than inventorying
+  `scaffold/.claude/commands/`, and names the four commands there that are
+  scaffold-native with no library source. The table previously described
+  itself as "the record of every decision made", which read as a promise of
+  completeness it does not keep.
+
+---
+
 ## [1.8.4] — 2026-12-12
 
 ### Changed

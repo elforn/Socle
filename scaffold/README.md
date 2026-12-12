@@ -1,6 +1,6 @@
 # %%APP_NAME%%
 
-Built with [Socle](https://github.com/%%GITHUB_USER%%/socle).
+Built with [Socle](https://github.com/elforn/Socle).
 
 ## Development
 

@@ -66,7 +66,6 @@ const BASE_OPTIONS = {
   appName: 'Test App',
   appShortName: 'Test',
   appDescription: 'A test application',
-  githubUser: 'testuser',
   includeSync: false,
   includeAppHeader: false,
   includeModal: false,

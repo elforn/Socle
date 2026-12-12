@@ -146,7 +146,7 @@ After creating `_contribution/`, report:
 
 **To submit this contribution:**
 
-1. Open an issue on the Socle GitHub repository
+1. Open an issue at https://github.com/elforn/Socle/issues
 2. Title: `Contribution: <component-name>`
 3. Paste the contents of `_contribution/<component-name>/proposal.md`
 4. Attach or paste the component and test files
