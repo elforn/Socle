@@ -228,7 +228,11 @@ All data is stored as an append-only log of events in IndexedDB. An event record
 }
 ```
 
-`recordedAt` is the log ordering key — it records when the device wrote the event and is immutable. `occurredAt` records when the event happened in the real world; it can be user-supplied and corrected without affecting data integrity.
+`recordedAt` is the log ordering key — it records when the device wrote the event and is immutable once written. `occurredAt` records when the event happened in the real world; it can be user-supplied and corrected without affecting data integrity.
+
+Because it is the ordering key, `recordedAt` is **strictly increasing per device**: when two events are dispatched in the same millisecond, the second is stamped 1ms later, the third 1ms after that. Without this, a tie leaves replay order to `getAll`, which returns the store in primary-key order — and the key is a random UUID — so a create-then-modify pair could replay inverted and a reload could produce different state from the live session. The stamp only ever moves forward, so it cannot invert the true order, and the drift closes as soon as one millisecond passes with no dispatch. The counter is seeded at boot from the highest `recordedAt` in the log, so a reload or an import cannot reuse a stamp. `occurredAt` is never adjusted — it is the field that describes reality.
+
+Events from *different* devices may still share a `recordedAt`; those are ordered by `deviceId`. Events stored before this guarantee existed may still hold ties, and that history stays ambiguous — no fix can recover an order that was never recorded.
 
 State is calculated by replaying the full event log through your reducer on every boot.
 
@@ -415,7 +419,7 @@ Removes a blob from the `images` store by id. Returns a Promise. Throws if calle
 
 #### `getAllEvents()`
 
-Returns a Promise that resolves to all events in the `events` store, sorted by `recordedAt` ascending (with `deviceId` as tiebreaker). Used by the sync module — not for general use in components.
+Returns a Promise that resolves to all events in the `events` store, sorted by `recordedAt` ascending (with `deviceId` as tiebreaker, and a stable `0` on a true tie). Used by the sync module — not for general use in components.
 
 #### `getAllBlobs()`
 

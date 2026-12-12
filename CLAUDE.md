@@ -215,9 +215,9 @@ State is a plain object persisted as a single JSON snapshot in IDB. There is no 
 - **Append-only event log** as primary storage. This is non-negotiable.
 - Every event: `{ id: uuid, deviceId, recordedAt, occurredAt, type, payload }`
   - `occurredAt` — when the real-world event happened. User-entered or defaults to device time. Correctable.
-  - `recordedAt` — when the device logged the event. Immutable. Used for log ordering only.
+  - `recordedAt` — when the device logged the event. Immutable once written. Used for log ordering only, and therefore kept strictly increasing per device: a second event in the same millisecond is stamped 1ms later. Never treat it as an exact clock reading — that is what `occurredAt` is for.
   - Timestamps are **descriptive, not arbitrative** — they record reality for stats and data visualisation, not for system conflict resolution. A wrong `occurredAt` is a data quality issue, not an integrity issue.
-- Event ordering uses `recordedAt` as primary sort key and `deviceId` as secondary.
+- Event ordering uses `recordedAt` as primary sort key and `deviceId` as secondary. Within one device `recordedAt` is unique, so replay order always equals dispatch order.
 - **V1: state is always calculated by replaying the full event log on boot.** No caching, no materialised views. The boot function must be designed so the V1→V2 snapshot strategy is a one-line swap — see `.claude/technical-context.md`.
 - **The boot sequence must be isolated behind a single function.** Nothing calls IDB directly at boot except this function.
 - Schema versioning from day one. Migration functions run inside `boot()` before state is replayed and before any UI renders. Not in SW activate — migrations are data-layer concerns, not service-worker concerns.
@@ -545,7 +545,7 @@ Four distinct test scopes — do not mix them:
 - These are independent: `happy-dom` does not provide IndexedDB, and `fake-indexeddb` does not provide DOM APIs.
 - **Pointer capture mocks:** `happy-dom` does not implement `setPointerCapture` or `releasePointerCapture`. Any test file that mounts a component using the `Gestures` mixin must add at module scope: `HTMLElement.prototype.setPointerCapture = () => {};` and `HTMLElement.prototype.releasePointerCapture = () => {};`. These are no-ops — pointer capture is not exercised in unit tests. Do not add these to the global setup (`core/test-setup.js`) — they belong only in test files that mount gesture-enabled components.
 - **Async DOM assertions:** when asserting DOM state that updates in response to a store callback or other async side effect, use `vi.waitFor(() => expect(...))` rather than asserting synchronously. Store callbacks fire asynchronously after `dispatch()` — synchronous assertions will see stale DOM.
-- **Same-millisecond dispatch ordering:** dispatching multiple `store.dispatch()` calls synchronously gives all events the same `recordedAt` timestamp. On replay, IDB orders events with identical `recordedAt` by UUID key (random). Tests that fire many events in a loop and then assert a specific aggregate value after reload will produce non-deterministic results. Fix: fire one event, capture the observed state, reload, and assert the captured value was preserved — not a computed total.
+- **Same-millisecond dispatch ordering is a guarantee, not a hazard.** `recordedAt` is strictly increasing per device, so events dispatched synchronously in one millisecond replay in dispatch order and a reload reproduces the live state exactly. Tests may fire events in a loop, reload, and assert a computed aggregate. This was not always true — a tie used to leave replay order to the random UUID key — and the note that used to sit here told app developers to restructure their tests around it instead. If a replay-order test is non-deterministic, that is a library bug to report, not a test to work around.
 
 Rules applying to all four:
 - Test files are created alongside the feature, not after.

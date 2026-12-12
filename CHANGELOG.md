@@ -6,10 +6,6 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
-
----
-
 ## [1.8.3] — 2026-12-12
 
 ### Fixed
@@ -28,6 +24,36 @@ Versions follow [Semantic Versioning](https://semver.org/).
   hyphenation, font selection, `text-transform: uppercase` casing rules and
   speech synthesis. `setLocale` sets `document.documentElement.lang`, guarded
   for non-DOM environments.
+- `core/store/store.js` replayed events recorded in the same millisecond in a
+  random order, so state after a reload could differ from the live state that
+  produced it. `getAll` returns the `events` store in primary-key order — and
+  the key is a random UUID — so a `recordedAt` tie left the pair in that
+  random order. A dispatch sequence as ordinary as create-then-modify could
+  come back from a reload inverted. `recordedAt` is now strictly increasing
+  per device (bumped by 1ms on a tie, seeded at boot from the highest stamp in
+  the log), which is what its documented role as the ordering key always
+  implied; `occurredAt` is untouched. Reported from a downstream app that had
+  hit it in production.
+- `_sortEvents`' comparator returned `-1` for both `(a,b)` and `(b,a)` when
+  `recordedAt` and `deviceId` were both equal, and for any `null`-versus-named
+  `deviceId` pair. An inconsistent comparator makes `Array.sort` output
+  engine-dependent. It now returns `0` on a true tie and compares `deviceId`
+  totally. This was not the cause of the replay bug, but it made the result
+  unpredictable rather than merely wrong.
+- `put` and `del` in `core/idb/idb.js` resolved on request success rather than
+  transaction commit, so `dispatch` reduced and notified subscribers before
+  the write was durable. If the transaction later aborted — quota being the
+  realistic case over a 12-hour session — live state held an event the log did
+  not. Both now resolve on `oncomplete` and reject on `onabort`. The rejection
+  carries `tx.error` where IDB sets it (a request-level failure) and a real
+  `Error` naming the store otherwise — on a commit-time abort both `tx.error`
+  and `req.error` are empty, so the obvious `tx.error ?? req.error` would
+  reject with `undefined`.
+- `core/store/store-simple.js` now logs a failed persist from `setState`
+  instead of dropping it. `setState` is synchronous by contract so the failure
+  cannot be returned to the caller, but the write is no longer a floating
+  promise whose rejection goes nowhere. Before the durability fix above, a
+  commit-time failure resolved as success here, which is why it was invisible.
 
 ### Changed
 - The active locale is applied at module load, from `localStorage`. The
@@ -45,6 +71,15 @@ path that stamps `'en'` into storage. Any app that set
 shipped it, and the library does not add behaviour for an unobserved problem.
 The storage fix is what makes it implementable later — an app can now add it
 in `main.js` by checking `localStorage.getItem('locale')` directly.
+
+Nothing to do for the replay-ordering fix — it applies on update, and existing
+events are untouched. Two things to know: `recordedAt` is no longer an exact
+`Date.now()` reading (a second event in the same millisecond is stamped 1ms
+later), so read `occurredAt` for anything user-facing; and events already
+stored with tied `recordedAt` values keep their ambiguity, because an order
+that was never recorded cannot be recovered. If you worked around the old
+behaviour — pairing events by id, or restructuring tests to avoid aggregates
+after a reload — you can drop that.
 
 ---
 

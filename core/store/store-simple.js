@@ -23,7 +23,11 @@ export function setState(key, value) {
   _state = { ..._state, [key]: value };
   _notify(oldState, _state);
   if (!_db) return;
-  put(_db, 'state', { id: 'root', data: _state });
+  // setState is synchronous by contract, so a failed persist cannot be returned to the
+  // caller — it must at least be visible rather than a bare unhandled rejection
+  put(_db, 'state', { id: 'root', data: _state }).catch(err => {
+    console.error(`[store-simple] persisting '${key}' failed — in-memory state is ahead of IDB`, err);
+  });
 }
 
 export function setRuntimeState(key, value) {
